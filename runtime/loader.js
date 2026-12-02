@@ -2128,10 +2128,19 @@
                 pill.title = hasUpdate
                     ? `Open Mod Manager (F9) - Modloader v${updateStatus?.latestVersion} available`
                     : "Open Mod Manager (F9)";
+                if (pill.classList && typeof pill.classList.toggle === "function") {
+                    pill.classList.toggle("tmod-has-update", hasUpdate);
+                }
             }
-            const pillDot = /** @type {HTMLElement | null} */ (root.querySelector("#tmod-pill-dot"));
-            if (pillDot) {
-                pillDot.style.display = hasUpdate ? "block" : "none";
+            const pillTrack = /** @type {HTMLElement | null} */ (root.querySelector("#tmod-pill-track"));
+            if (pillTrack) {
+                if (hasUpdate) {
+                    const beltLabel = `Mods (${enabledMods.length}) • Update v${updateStatus?.latestVersion}`;
+                    const escaped = escapeHtml(beltLabel);
+                    pillTrack.innerHTML = `<span class="tmod-pill-copy">${escaped}</span><span class="tmod-pill-copy" aria-hidden="true">${escaped}</span>`;
+                } else {
+                    pillTrack.textContent = `Mods (${enabledMods.length})`;
+                }
             }
             const banner = /** @type {HTMLElement | null} */ (root.querySelector("#tmod-update-banner"));
             if (banner) {
@@ -2229,11 +2238,25 @@
 
         const style = document.createElement("style");
         style.textContent = `
-            #trafficity-mod-manager-root { position: fixed; inset: 0; pointer-events: none; z-index: 999999; font-family: system-ui, -apple-system, sans-serif; }
-            #tmod-pill { pointer-events: auto; position: fixed; right: 14px; bottom: 14px; background: rgba(18, 22, 30, 0.88); color: #f3f6fc; border: 1px solid rgba(255,255,255,0.16); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; backdrop-filter: blur(8px); box-shadow: 0 4px 16px rgba(0,0,0,0.35); }
+            #trafficity-mod-manager-root { position: fixed; inset: 0; pointer-events: none; font-family: system-ui, -apple-system, sans-serif; }
+            #tmod-pill { pointer-events: auto; position: fixed; right: 14px; bottom: 14px; z-index: 10; background: rgba(18, 22, 30, 0.88); color: #f3f6fc; border: 1px solid rgba(255,255,255,0.16); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; backdrop-filter: blur(8px); box-shadow: 0 4px 16px rgba(0,0,0,0.35); display: inline-flex; align-items: center; }
             #tmod-pill:hover { background: rgba(34, 42, 58, 0.96); }
-            #tmod-pill-dot { display: none; position: absolute; top: -2px; right: -2px; width: 9px; height: 9px; border-radius: 999px; background: #10b981; border: 2px solid rgba(18, 22, 30, 0.95); }
-            #tmod-drawer { pointer-events: auto; position: fixed; right: 14px; bottom: 52px; width: 380px; max-height: 72vh; background: rgba(18, 22, 30, 0.96); color: #f3f6fc; border: 1px solid rgba(255,255,255,0.16); border-radius: 12px; display: none; flex-direction: column; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,0.55); backdrop-filter: blur(12px); }
+            #tmod-pill.tmod-has-update { background: rgba(6, 95, 70, 0.92); border-color: #10b981; color: #ecfdf5; animation: tmod-update-aura 2.4s ease-out infinite; }
+            #tmod-pill.tmod-has-update:hover { background: rgba(4, 120, 87, 0.96); }
+            .tmod-pill-viewport { display: inline-block; overflow: hidden; white-space: nowrap; max-width: 56px; vertical-align: bottom; }
+            .tmod-pill-track { display: inline-flex; align-items: center; white-space: nowrap; }
+            #tmod-pill.tmod-has-update .tmod-pill-track { animation: tmod-pill-belt 6s linear infinite; }
+            .tmod-pill-copy { display: inline-block; padding-right: 18px; }
+            @keyframes tmod-update-aura {
+                0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7), 0 4px 16px rgba(0,0,0,0.35); }
+                70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0), 0 4px 16px rgba(0,0,0,0.35); }
+                100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0), 0 4px 16px rgba(0,0,0,0.35); }
+            }
+            @keyframes tmod-pill-belt {
+                0%, 33.33% { transform: translateX(0); }
+                100% { transform: translateX(-50%); }
+            }
+            #tmod-drawer { pointer-events: auto; position: fixed; right: 14px; bottom: 52px; z-index: 999999; width: 380px; max-height: 72vh; background: rgba(18, 22, 30, 0.96); color: #f3f6fc; border: 1px solid rgba(255,255,255,0.16); border-radius: 12px; display: none; flex-direction: column; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,0.55); backdrop-filter: blur(12px); }
             .tmod-header { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.1); }
             .tmod-header h3 { margin: 0; font-size: 14px; font-weight: 700; }
             .tmod-actions { flex-shrink: 0; display: flex; gap: 6px; padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.08); }
@@ -2271,7 +2294,7 @@
         root.id = "trafficity-mod-manager-root";
         isolateUiElement(root);
         root.innerHTML = `
-            <button id="tmod-pill" title="Open Mod Manager (F9)">Mods (${enabledMods.length})<span id="tmod-pill-dot"></span></button>
+            <button id="tmod-pill" title="Open Mod Manager (F9)"><span class="tmod-pill-viewport"><span class="tmod-pill-track" id="tmod-pill-track">Mods (${enabledMods.length})</span></span></button>
             <div id="tmod-drawer">
                 <div class="tmod-header">
                     <h3>Trafficity Mod Manager</h3>

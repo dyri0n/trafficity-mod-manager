@@ -1152,12 +1152,20 @@ test("loader displays passive modloader update notice when /api/update-status re
     const queryMap = new Map();
     const elements = [];
     const makeEl = (id = "") => {
+        const classes = new Set();
         const el = {
             id,
             style: {},
             innerHTML: "",
             textContent: "",
             checked: false,
+            classList: {
+                toggle(cls, force) {
+                    if (force) classes.add(cls);
+                    else classes.delete(cls);
+                },
+                contains: (cls) => classes.has(cls),
+            },
             attached: new Map(),
             addEventListener(type, fn) { el.attached.set(type, fn); },
             querySelector(sel) {
@@ -1207,12 +1215,13 @@ test("loader displays passive modloader update notice when /api/update-status re
         await new Promise((r) => setTimeout(r, 20));
         const banner = queryMap.get("tmod-update-banner");
         const pill = queryMap.get("tmod-pill");
-        const pillDot = queryMap.get("tmod-pill-dot");
+        const pillTrack = queryMap.get("tmod-pill-track");
         const vmnHint = queryMap.get("tmod-vmn-update-hint");
         assert.ok(banner && banner.style.display === "block");
         assert.match(banner.textContent, /1\.4\.5.*Update Now/i);
-        assert.ok(pillDot && pillDot.style.display === "block");
+        assert.ok(pill && pill.classList.contains("tmod-has-update"));
         assert.ok(pill && /1\.4\.5/.test(pill.title));
+        assert.ok(pillTrack && /Update v1\.4\.5/.test(pillTrack.innerHTML));
         assert.ok(vmnHint && vmnHint.style.display === "block");
         assert.match(vmnHint.textContent, /1\.4\.5/);
     } finally {
