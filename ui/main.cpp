@@ -112,6 +112,31 @@ static int runSelfTest(int argc, char *argv[]) {
         }
     }
 
+    // Issue #3: Window geometry persistence & clamping
+    const QVariantMap defaults = backend.loadWindowGeometry();
+    if (defaults.value(QStringLiteral("width")).toInt() != 1060 ||
+        defaults.value(QStringLiteral("height")).toInt() != 660 ||
+        defaults.value(QStringLiteral("maximized")).toBool()) {
+        qWarning("Self-test failed: default window geometry mismatch");
+        return 11;
+    }
+    backend.saveWindowGeometry(1440, 900, true);
+    const QVariantMap saved = backend.loadWindowGeometry();
+    if (saved.value(QStringLiteral("width")).toInt() != 1440 ||
+        saved.value(QStringLiteral("height")).toInt() != 900 ||
+        !saved.value(QStringLiteral("maximized")).toBool()) {
+        qWarning("Self-test failed: saved window geometry did not persist");
+        return 12;
+    }
+    backend.saveWindowGeometry(300, 200, false);
+    const QVariantMap clamped = backend.loadWindowGeometry();
+    if (clamped.value(QStringLiteral("width")).toInt() != 960 ||
+        clamped.value(QStringLiteral("height")).toInt() != 500 ||
+        clamped.value(QStringLiteral("maximized")).toBool()) {
+        qWarning("Self-test failed: window geometry did not clamp to minimum bounds");
+        return 13;
+    }
+
     qInfo("Backend self-test passed.");
     return 0;
 }

@@ -108,6 +108,8 @@ public:
     Q_INVOKABLE void openModdingGuide();
     Q_INVOKABLE void openGame();
     Q_INVOKABLE void clearLog();
+    Q_INVOKABLE QVariantMap loadWindowGeometry() const;
+    Q_INVOKABLE void saveWindowGeometry(int width, int height, bool maximized);
 
 signals:
     void stateChanged();

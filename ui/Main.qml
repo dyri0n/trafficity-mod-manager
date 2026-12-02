@@ -11,6 +11,30 @@ ApplicationWindow {
     visible: true
     title: "Trafficity Mod Manager"
     color: "#0f131a"
+    property int normalWidth: 1060
+    property int normalHeight: 660
+
+    onWidthChanged: {
+        if (visibility !== Window.Maximized && width >= minimumWidth) {
+            normalWidth = width
+        }
+    }
+    onHeightChanged: {
+        if (visibility !== Window.Maximized && height >= minimumHeight) {
+            normalHeight = height
+        }
+    }
+    Component.onCompleted: {
+        var geom = backend.loadWindowGeometry()
+        normalWidth = geom.width
+        normalHeight = geom.height
+        width = geom.width
+        height = geom.height
+        if (geom.maximized) {
+            visibility = Window.Maximized
+        }
+    }
+    onClosing: backend.saveWindowGeometry(normalWidth, normalHeight, visibility === Window.Maximized)
 
     function installedModVersion(modId) {
         if (!modId) return ""

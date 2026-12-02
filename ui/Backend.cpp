@@ -1052,3 +1052,22 @@ void Backend::openUpdateRelease() {
         QDesktopServices::openUrl(url);
     }
 }
+
+QVariantMap Backend::loadWindowGeometry() const {
+    QSettings appSettings(QStringLiteral("TrafficityModManager"), QStringLiteral("TrafficityModManager"));
+    const int width = qMax(960, appSettings.value(QStringLiteral("windowWidth"), 1060).toInt());
+    const int height = qMax(500, appSettings.value(QStringLiteral("windowHeight"), 660).toInt());
+    const bool maximized = appSettings.value(QStringLiteral("windowMaximized"), false).toBool();
+    return {
+        { QStringLiteral("width"), width },
+        { QStringLiteral("height"), height },
+        { QStringLiteral("maximized"), maximized },
+    };
+}
+
+void Backend::saveWindowGeometry(int width, int height, bool maximized) {
+    QSettings appSettings(QStringLiteral("TrafficityModManager"), QStringLiteral("TrafficityModManager"));
+    appSettings.setValue(QStringLiteral("windowWidth"), qMax(960, width));
+    appSettings.setValue(QStringLiteral("windowHeight"), qMax(500, height));
+    appSettings.setValue(QStringLiteral("windowMaximized"), maximized);
+}
