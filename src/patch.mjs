@@ -148,8 +148,26 @@ export const patchMainSource = (source) => {
     }
 
     const ipcBlock = `${MARKER}
+const asarFs = require("node:fs");
 const { resolveModsDir, installMainCrashHandlers } = require("./mod-api.cjs");
 installMainCrashHandlers({ app: typeof app !== "undefined" ? app : null, getPlayerSavesDir });
+const initialAsarPath = (() => {
+    try {
+        if (typeof app !== "undefined" && typeof app.getAppPath === "function") {
+            const appPath = app.getAppPath();
+            if (typeof appPath === "string" && appPath.endsWith(".asar")) return appPath;
+        }
+    } catch {}
+    return null;
+})();
+const initialAsarMtimeMs = (() => {
+    if (!initialAsarPath) return null;
+    try {
+        return asarFs.statSync(initialAsarPath).mtimeMs;
+    } catch {
+        return null;
+    }
+})();
 const toWineHostPath = (winPath) => {
     if (/^[a-zA-Z]:[\\\\/]/.test(winPath)) {
         const drive = winPath[0].toLowerCase();
@@ -186,6 +204,15 @@ ipcMain.handle("open-mods-folder", async () => {
     };
 });
 ipcMain.on("reload-game", () => {
+    if (initialAsarPath && initialAsarMtimeMs !== null && typeof app !== "undefined" && typeof app.relaunch === "function") {
+        try {
+            if (asarFs.statSync(initialAsarPath).mtimeMs !== initialAsarMtimeMs) {
+                app.relaunch();
+                app.exit(0);
+                return;
+            }
+        } catch {}
+    }
     if (mainWindow && !mainWindow.isDestroyed()) {
         if (prodServer && prodServer.url) {
             mainWindow.loadURL(prodServer.url + "/?t=" + Date.now());

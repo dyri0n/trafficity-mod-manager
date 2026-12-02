@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import asar from "@electron/asar";
-import { inspectAsarStatus, patchAsar, patchRouterSource, resolveDefaultAsarPath, restoreAsar, verifyRouterHooks } from "../src/patch.mjs";
+import { inspectAsarStatus, patchAsar, patchMainSource, patchRouterSource, resolveDefaultAsarPath, restoreAsar, verifyRouterHooks } from "../src/patch.mjs";
 
 const require = createRequire(import.meta.url);
 const { createModRequestHandler } = require("../src/mod-api.cjs");
@@ -952,5 +952,71 @@ test("loader getAllJourneys, getJourneyCarType, getMoney, addMoney, and onJourne
         delete globalThis.window;
         delete globalThis.document;
         delete globalThis.XMLHttpRequest;
+    }
+});
+
+
+test("patchMainSource reload-game relaunches Electron when app.asar mtimeMs changes", async () => {
+    const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), "tmod-reload-test-"));
+    try {
+        const fakeAsar = path.join(tmp, "app.asar");
+        await fsp.writeFile(fakeAsar, "v1", "utf-8");
+        const t1 = new Date(1700000000000);
+        await fsp.utimes(fakeAsar, t1, t1);
+
+        const patchedMain = patchMainSource("const main = () => {};\nmain();\n");
+        const handlers = new Map();
+        const stats = { loadUrls: [], relaunched: 0, exited: null };
+        const mockRequire = (id) => {
+            if (id === "./mod-api.cjs") {
+                return { resolveModsDir: async () => tmp, installMainCrashHandlers: () => {} };
+            }
+            return require(id);
+        };
+        const mockApp = {
+            getAppPath: () => fakeAsar,
+            relaunch: () => { stats.relaunched += 1; },
+            exit: (code) => { stats.exited = code; },
+        };
+        const mockIpcMain = {
+            handle: () => {},
+            on: (channel, fn) => handlers.set(channel, fn),
+        };
+        const mockWindow = {
+            isDestroyed: () => false,
+            loadURL: (url) => stats.loadUrls.push(url),
+            webContents: { reloadIgnoringCache: () => stats.loadUrls.push("reloaded") },
+        };
+
+        const run = new Function(
+            "require",
+            "app",
+            "ipcMain",
+            "mainWindow",
+            "prodServer",
+            "shell",
+            "getPlayerSavesDir",
+            patchedMain,
+        );
+        run(mockRequire, mockApp, mockIpcMain, mockWindow, { url: "http://127.0.0.1:1234" }, { openPath: async () => "" }, () => tmp);
+
+        const reloadHandler = handlers.get("reload-game");
+        assert.equal(typeof reloadHandler, "function");
+
+        // Unchanged app.asar -> normal loadURL
+        reloadHandler();
+        assert.equal(stats.loadUrls.length, 1);
+        assert.equal(stats.relaunched, 0);
+
+        // Changed app.asar mtimeMs -> relaunch cleanly instead of reading stale offsets
+        const t2 = new Date(1700000005000);
+        await fsp.writeFile(fakeAsar, "v2-updated", "utf-8");
+        await fsp.utimes(fakeAsar, t2, t2);
+        reloadHandler();
+        assert.equal(stats.loadUrls.length, 1);
+        assert.equal(stats.relaunched, 1);
+        assert.equal(stats.exited, 0);
+    } finally {
+        await fsp.rm(tmp, { recursive: true, force: true });
     }
 });
