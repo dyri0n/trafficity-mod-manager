@@ -148,7 +148,13 @@ export const patchMainSource = (source) => {
     }
 
     const ipcBlock = `${MARKER}
-const asarFs = require("node:fs");
+const asarFs = (() => {
+    try {
+        return require("original-fs");
+    } catch {
+        return require("node:fs");
+    }
+})();
 const { resolveModsDir, installMainCrashHandlers } = require("./mod-api.cjs");
 installMainCrashHandlers({ app: typeof app !== "undefined" ? app : null, getPlayerSavesDir });
 const initialAsarPath = (() => {
@@ -157,13 +163,18 @@ const initialAsarPath = (() => {
             const appPath = app.getAppPath();
             if (typeof appPath === "string" && appPath.endsWith(".asar")) return appPath;
         }
+        if (process && typeof process.resourcesPath === "string") {
+            const candidate = require("node:path").join(process.resourcesPath, "app.asar");
+            if (asarFs.existsSync(candidate)) return candidate;
+        }
     } catch {}
     return null;
 })();
-const initialAsarMtimeMs = (() => {
+const initialAsarStat = (() => {
     if (!initialAsarPath) return null;
     try {
-        return asarFs.statSync(initialAsarPath).mtimeMs;
+        const st = asarFs.statSync(initialAsarPath);
+        return { mtimeMs: st.mtimeMs, size: st.size };
     } catch {
         return null;
     }
@@ -204,9 +215,13 @@ ipcMain.handle("open-mods-folder", async () => {
     };
 });
 ipcMain.on("reload-game", () => {
-    if (initialAsarPath && initialAsarMtimeMs !== null && typeof app !== "undefined" && typeof app.relaunch === "function") {
+    if (initialAsarPath && initialAsarStat !== null && typeof app !== "undefined" && typeof app.relaunch === "function") {
         try {
-            if (asarFs.statSync(initialAsarPath).mtimeMs !== initialAsarMtimeMs) {
+            const st = asarFs.statSync(initialAsarPath);
+            if (st.mtimeMs !== initialAsarStat.mtimeMs || st.size !== initialAsarStat.size) {
+                if (typeof app.releaseSingleInstanceLock === "function") {
+                    app.releaseSingleInstanceLock();
+                }
                 app.relaunch();
                 app.exit(0);
                 return;

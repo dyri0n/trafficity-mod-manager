@@ -2123,9 +2123,15 @@
 
         const root = document.getElementById("trafficity-mod-manager-root");
         if (root) {
-            const pill = root.querySelector("#tmod-pill");
+            const pill = /** @type {HTMLElement | null} */ (root.querySelector("#tmod-pill"));
             if (pill) {
-                pill.textContent = hasUpdate ? `Mods (${enabledMods.length}) • Update` : `Mods (${enabledMods.length})`;
+                pill.title = hasUpdate
+                    ? `Open Mod Manager (F9) - Modloader v${updateStatus?.latestVersion} available`
+                    : "Open Mod Manager (F9)";
+            }
+            const pillDot = /** @type {HTMLElement | null} */ (root.querySelector("#tmod-pill-dot"));
+            if (pillDot) {
+                pillDot.style.display = hasUpdate ? "block" : "none";
             }
             const banner = /** @type {HTMLElement | null} */ (root.querySelector("#tmod-update-banner"));
             if (banner) {
@@ -2226,6 +2232,7 @@
             #trafficity-mod-manager-root { position: fixed; inset: 0; pointer-events: none; z-index: 999999; font-family: system-ui, -apple-system, sans-serif; }
             #tmod-pill { pointer-events: auto; position: fixed; right: 14px; bottom: 14px; background: rgba(18, 22, 30, 0.88); color: #f3f6fc; border: 1px solid rgba(255,255,255,0.16); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; backdrop-filter: blur(8px); box-shadow: 0 4px 16px rgba(0,0,0,0.35); }
             #tmod-pill:hover { background: rgba(34, 42, 58, 0.96); }
+            #tmod-pill-dot { display: none; position: absolute; top: -2px; right: -2px; width: 9px; height: 9px; border-radius: 999px; background: #10b981; border: 2px solid rgba(18, 22, 30, 0.95); }
             #tmod-drawer { pointer-events: auto; position: fixed; right: 14px; bottom: 52px; width: 380px; max-height: 72vh; background: rgba(18, 22, 30, 0.96); color: #f3f6fc; border: 1px solid rgba(255,255,255,0.16); border-radius: 12px; display: none; flex-direction: column; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,0.55); backdrop-filter: blur(12px); }
             .tmod-header { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.1); }
             .tmod-header h3 { margin: 0; font-size: 14px; font-weight: 700; }
@@ -2264,7 +2271,7 @@
         root.id = "trafficity-mod-manager-root";
         isolateUiElement(root);
         root.innerHTML = `
-            <button id="tmod-pill" title="Open Mod Manager (F9)">Mods (${enabledMods.length})</button>
+            <button id="tmod-pill" title="Open Mod Manager (F9)">Mods (${enabledMods.length})<span id="tmod-pill-dot"></span></button>
             <div id="tmod-drawer">
                 <div class="tmod-header">
                     <h3>Trafficity Mod Manager</h3>

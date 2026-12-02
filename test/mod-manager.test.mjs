@@ -985,15 +985,20 @@ test("patchMainSource reload-game relaunches Electron when app.asar mtimeMs chan
 
         const patchedMain = patchMainSource("const main = () => {};\nmain();\n");
         const handlers = new Map();
-        const stats = { loadUrls: [], relaunched: 0, exited: null };
+        const stats = { loadUrls: [], relaunched: 0, exited: null, releasedLock: 0, usedOriginalFs: false };
         const mockRequire = (id) => {
             if (id === "./mod-api.cjs") {
                 return { resolveModsDir: async () => tmp, installMainCrashHandlers: () => {} };
+            }
+            if (id === "original-fs") {
+                stats.usedOriginalFs = true;
+                return fs;
             }
             return require(id);
         };
         const mockApp = {
             getAppPath: () => fakeAsar,
+            releaseSingleInstanceLock: () => { stats.releasedLock += 1; },
             relaunch: () => { stats.relaunched += 1; },
             exit: (code) => { stats.exited = code; },
         };
@@ -1032,7 +1037,9 @@ test("patchMainSource reload-game relaunches Electron when app.asar mtimeMs chan
         await fsp.writeFile(fakeAsar, "v2-updated", "utf-8");
         await fsp.utimes(fakeAsar, t2, t2);
         reloadHandler();
+        assert.equal(stats.usedOriginalFs, true);
         assert.equal(stats.loadUrls.length, 1);
+        assert.equal(stats.releasedLock, 1);
         assert.equal(stats.relaunched, 1);
         assert.equal(stats.exited, 0);
     } finally {
@@ -1200,10 +1207,12 @@ test("loader displays passive modloader update notice when /api/update-status re
         await new Promise((r) => setTimeout(r, 20));
         const banner = queryMap.get("tmod-update-banner");
         const pill = queryMap.get("tmod-pill");
+        const pillDot = queryMap.get("tmod-pill-dot");
         const vmnHint = queryMap.get("tmod-vmn-update-hint");
         assert.ok(banner && banner.style.display === "block");
         assert.match(banner.textContent, /1\.4\.5.*Update Now/i);
-        assert.ok(pill && /Update/.test(pill.textContent));
+        assert.ok(pillDot && pillDot.style.display === "block");
+        assert.ok(pill && /1\.4\.5/.test(pill.title));
         assert.ok(vmnHint && vmnHint.style.display === "block");
         assert.match(vmnHint.textContent, /1\.4\.5/);
     } finally {
