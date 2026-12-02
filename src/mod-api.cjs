@@ -485,12 +485,63 @@ const listMods = async (modsDir) => {
     return { modsDir, mods };
 };
 
+const UPDATE_CHECK_TTL_MS = 6 * 60 * 60 * 1000;
+const LATEST_RELEASE_API_URL = "https://api.github.com/repos/dyri0n/trafficity-mod-manager/releases/latest";
+
 /**
- * @param {{ rootDir: string, getPlayerSavesDir: () => Promise<string> | string }} options
+ * @param {string} aRaw
+ * @param {string} bRaw
  */
-const createModRequestHandler = ({ rootDir, getPlayerSavesDir }) => {
+const compareModloaderSemver = (aRaw, bRaw) => {
+    /** @param {string} raw */
+    const parse = (raw) => {
+        const cleaned = String(raw || "").trim().replace(/^v/i, "").split("+")[0].split("-")[0];
+        const parts = cleaned.split(".");
+        if (parts.length === 0 || parts.length > 3) return null;
+        const nums = parts.map((p) => Number(p));
+        if (nums.some((n) => !Number.isInteger(n) || n < 0)) return null;
+        return [nums[0] || 0, nums[1] || 0, nums[2] || 0];
+    };
+    const a = parse(aRaw);
+    const b = parse(bRaw);
+    if (!a || !b) return 0;
+    for (let i = 0; i < 3; i++) {
+        if (a[i] !== b[i]) return a[i] > b[i] ? 1 : -1;
+    }
+    return 0;
+};
+
+const defaultFetchLatestRelease = async () => {
+    const res = await fetch(LATEST_RELEASE_API_URL, {
+        headers: {
+            Accept: "application/vnd.github+json",
+            "User-Agent": "trafficity-mod-manager",
+        },
+        signal: AbortSignal.timeout(2500),
+    });
+    if (!res.ok) return null;
+    const data = /** @type {{ tag_name?: unknown, html_url?: unknown }} */ (await res.json());
+    const version = typeof data?.tag_name === "string" ? data.tag_name.trim().replace(/^v/i, "") : "";
+    if (!version) return null;
+    return {
+        version,
+        releaseUrl: typeof data?.html_url === "string" ? data.html_url : null,
+    };
+};
+
+/**
+ * @param {{
+ *   rootDir: string,
+ *   getPlayerSavesDir: () => Promise<string> | string,
+ *   fetchLatestRelease?: () => Promise<{ version: string, releaseUrl?: string | null } | null>,
+ * }} options
+ */
+const createModRequestHandler = ({ rootDir, getPlayerSavesDir, fetchLatestRelease = defaultFetchLatestRelease }) => {
     const loaderPath = path.join(rootDir, "electron", "mod-loader.js");
+    const modloaderVersionPath = path.join(rootDir, "electron", "modloader-version.json");
     const errorReportingPath = path.join(rootDir, "dist", "error-reporting.json");
+    /** @type {{ checkedAt: number, currentVersion: string, latestVersion: string | null, updateAvailable: boolean, releaseUrl: string | null } | null} */
+    let cachedUpdateStatus = null;
 
     const MAX_CONSOLE_LOGS = 500;
     /** @type {Array<{ seq: number, ts: number, level: string, text: string }>} */
@@ -531,6 +582,77 @@ const createModRequestHandler = ({ rootDir, getPlayerSavesDir }) => {
             return typeof parsed.release === "string" ? parsed.release : null;
         } catch {
             return null;
+        }
+    };
+
+    const readModloaderVersion = async () => {
+        try {
+            const raw = await fsp.readFile(modloaderVersionPath, "utf-8");
+            const parsed = JSON.parse(raw);
+            return typeof parsed.version === "string" && parsed.version.trim() ? parsed.version.trim() : null;
+        } catch {
+            return null;
+        }
+    };
+
+    const getUpdateStatus = async () => {
+        const currentVersion = await readModloaderVersion();
+        if (!currentVersion) {
+            return { ok: false, currentVersion: null, latestVersion: null, updateAvailable: false, releaseUrl: null };
+        }
+        const now = Date.now();
+        if (
+            cachedUpdateStatus &&
+            cachedUpdateStatus.currentVersion === currentVersion &&
+            now - cachedUpdateStatus.checkedAt < UPDATE_CHECK_TTL_MS
+        ) {
+            return { ok: true, ...cachedUpdateStatus };
+        }
+        const modsDir = await resolveModsDir(getPlayerSavesDir);
+        const cachePath = path.join(path.dirname(modsDir), "modloader-update-cache.json");
+        try {
+            const diskRaw = await fsp.readFile(cachePath, "utf-8");
+            const disk = JSON.parse(diskRaw);
+            if (
+                disk &&
+                disk.currentVersion === currentVersion &&
+                typeof disk.checkedAt === "number" &&
+                now - disk.checkedAt < UPDATE_CHECK_TTL_MS
+            ) {
+                cachedUpdateStatus = {
+                    checkedAt: disk.checkedAt,
+                    currentVersion,
+                    latestVersion: typeof disk.latestVersion === "string" ? disk.latestVersion : null,
+                    updateAvailable: Boolean(disk.updateAvailable),
+                    releaseUrl: typeof disk.releaseUrl === "string" ? disk.releaseUrl : null,
+                };
+                return { ok: true, ...cachedUpdateStatus };
+            }
+        } catch {
+            // Cache miss or unreadable; continue to live check.
+        }
+        try {
+            const latest = await fetchLatestRelease();
+            if (!latest || !latest.version) {
+                return { ok: false, currentVersion, latestVersion: null, updateAvailable: false, releaseUrl: null };
+            }
+            const nextStatus = {
+                checkedAt: now,
+                currentVersion,
+                latestVersion: latest.version,
+                updateAvailable: compareModloaderSemver(latest.version, currentVersion) > 0,
+                releaseUrl: latest.releaseUrl || null,
+            };
+            cachedUpdateStatus = nextStatus;
+            try {
+                await fsp.mkdir(path.dirname(cachePath), { recursive: true });
+                await fsp.writeFile(cachePath, JSON.stringify(nextStatus, null, 2) + "\n", "utf-8");
+            } catch {
+                // Ignore disk cache write errors.
+            }
+            return { ok: true, ...nextStatus };
+        } catch {
+            return { ok: false, currentVersion, latestVersion: null, updateAvailable: false, releaseUrl: null };
         }
     };
 
@@ -589,6 +711,11 @@ const createModRequestHandler = ({ rootDir, getPlayerSavesDir }) => {
                 data.mods = data.mods.filter((m) => m.enabled && !m.error);
             }
             sendJson(res, 200, data);
+            return true;
+        }
+
+        if (url.pathname === "/api/update-status" && req.method === "GET") {
+            sendJson(res, 200, await getUpdateStatus());
             return true;
         }
 

@@ -382,6 +382,19 @@ export const applyPatchesToExtractedDir = async (extractedDir) => {
     await fsp.copyFile(tomlSrc, path.join(extractedDir, "electron", "toml.cjs"));
     await fsp.copyFile(loaderSrc, path.join(extractedDir, "electron", "mod-loader.js"));
 
+    try {
+        const pkg = JSON.parse(await fsp.readFile(path.join(PROJECT_ROOT, "package.json"), "utf-8"));
+        if (pkg && typeof pkg.version === "string" && pkg.version.trim()) {
+            await fsp.writeFile(
+                path.join(extractedDir, "electron", "modloader-version.json"),
+                JSON.stringify({ version: pkg.version.trim() }) + "\n",
+                "utf-8",
+            );
+        }
+    } catch {
+        // Non-fatal if package.json cannot be read.
+    }
+
     /** @type {Array<[string, (source: string) => string]>} */
     const targets = [
         ["electron/static-server.js", patchStaticServerSource],

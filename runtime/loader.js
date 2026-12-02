@@ -29,6 +29,8 @@
     const TESTED_GAME_RELEASE = "trafficity@1.0.0+77f3b25c56";
     /** @type {{ modsDir: string, mods: TrafficityCatalogMod[], gameRelease?: string | null }} */
     let catalog = { modsDir: "", mods: [] };
+    /** @type {{ updateAvailable?: boolean, currentVersion?: string | null, latestVersion?: string | null } | null} */
+    let updateStatus = null;
     /** @type {Map<string, string>} */
     let dependencyWarnings = new Map();
 
@@ -2113,9 +2115,40 @@
             .replaceAll(">", "&gt;")
             .replaceAll('"', "&quot;");
 
+    const renderUpdateNotice = () => {
+        const hasUpdate = Boolean(updateStatus && updateStatus.updateAvailable && updateStatus.latestVersion);
+        const message = hasUpdate
+            ? `Modloader v${updateStatus?.latestVersion} is available (running v${updateStatus?.currentVersion || "?"}). Close Trafficity and click Update Now in the Mod Manager.`
+            : "";
+
+        const root = document.getElementById("trafficity-mod-manager-root");
+        if (root) {
+            const pill = root.querySelector("#tmod-pill");
+            if (pill) {
+                pill.textContent = hasUpdate ? `Mods (${enabledMods.length}) • Update` : `Mods (${enabledMods.length})`;
+            }
+            const banner = /** @type {HTMLElement | null} */ (root.querySelector("#tmod-update-banner"));
+            if (banner) {
+                banner.textContent = message;
+                banner.style.display = hasUpdate ? "block" : "none";
+            }
+        }
+
+        const vmn = document.getElementById("tmod-version-mismatch-notice");
+        if (vmn) {
+            const hint = /** @type {HTMLElement | null} */ (vmn.querySelector("#tmod-vmn-update-hint"));
+            if (hint) {
+                hint.textContent = message;
+                hint.style.display = hasUpdate ? "block" : "none";
+            }
+        }
+    };
+
     const renderManager = () => {
         const root = document.getElementById("trafficity-mod-manager-root");
         if (!root) return;
+
+        renderUpdateNotice();
 
         const drawer = /** @type {HTMLElement | null} */ (root.querySelector("#tmod-drawer"));
         if (!drawer) return;
@@ -2202,6 +2235,7 @@
             .tmod-btn-primary { background: #3b82f6; border-color: #3b82f6; color: #fff; font-weight: 600; }
             .tmod-btn-primary:hover { background: #2563eb; }
             #tmod-restart-banner { flex-shrink: 0; display: none; align-items: center; justify-content: space-between; padding: 8px 14px; background: rgba(245, 158, 11, 0.18); border-bottom: 1px solid rgba(245, 158, 11, 0.35); font-size: 12px; color: #fde68a; }
+            #tmod-update-banner { flex-shrink: 0; display: none; padding: 8px 14px; background: rgba(16, 185, 129, 0.16); border-bottom: 1px solid rgba(16, 185, 129, 0.35); font-size: 11px; line-height: 1.4; color: #a7f3d0; }
             #tmod-path-banner { flex-shrink: 0; display: none; flex-direction: column; gap: 6px; padding: 8px 14px; background: rgba(59, 130, 246, 0.14); border-bottom: 1px solid rgba(59, 130, 246, 0.3); font-size: 11px; color: #dbeafe; }
             #tmod-path-banner code { background: rgba(0,0,0,0.35); padding: 3px 6px; border-radius: 4px; word-break: break-all; user-select: text; }
             #tmod-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 10px 14px; display: flex; flex-direction: column; gap: 10px; }
@@ -2245,6 +2279,7 @@
                     <span>Mod changes apply after reload.</span>
                     <button class="tmod-btn tmod-btn-primary" id="tmod-reload-banner">Reload Now</button>
                 </div>
+                <div id="tmod-update-banner"></div>
                 <div id="tmod-path-banner">
                     <span id="tmod-path-label">Mods folder:</span>
                     <code id="tmod-path-value"></code>
@@ -2308,6 +2343,17 @@
 
         renderManager();
         maybeShowGameVersionNotice();
+        if (typeof fetch === "function") {
+            fetch("/api/update-status")
+                .then((res) => (res && res.ok ? res.json() : null))
+                .then((data) => {
+                    if (data && typeof data === "object") {
+                        updateStatus = data;
+                        renderUpdateNotice();
+                    }
+                })
+                .catch(() => {});
+        }
     };
 
     const maybeShowGameVersionNotice = () => {
@@ -2387,6 +2433,7 @@
                         Mods may behave unexpectedly, break UI panels, or fail to load until the modloader is updated for this game build.
                         Check for a Trafficity Mod Manager update or restore vanilla if you run into issues.
                     </p>
+                    <div id="tmod-vmn-update-hint" style="display:none;margin-top:14px;font-size:16px;font-weight:600;border-left:4px solid var(--vmn-border);padding-left:12px;"></div>
                 </div>
                 <div style="align-self:flex-end;display:flex;gap:16px;align-items:center;margin-top:28px;">
                     <button type="button" id="tmod-vmn-close-game" style="background:transparent;color:var(--vmn-fg);border:3px solid var(--vmn-border);padding:14px 26px;font-size:32px;font-weight:700;letter-spacing:-0.02em;cursor:pointer;line-height:1.05;">
@@ -2422,6 +2469,7 @@
         const testedEl = overlay.querySelector("#tmod-vmn-tested");
         if (runEl) runEl.textContent = running;
         if (testedEl) testedEl.textContent = TESTED_GAME_RELEASE;
+        renderUpdateNotice();
 
         const confirmModal = /** @type {HTMLElement | null} */ (overlay.querySelector("#tmod-vmn-confirm"));
 

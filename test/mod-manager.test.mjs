@@ -79,6 +79,11 @@ test("patchAsar patches mock app.asar idempotently and restoreAsar reverts it", 
         assert.match(html, /<script src="\/mods-runtime\/loader\.js"><\/script>\s*<script type="module"/);
         assert.equal(fs.existsSync(path.join(verifyDir, "electron", "mod-api.cjs")), true);
         assert.equal(fs.existsSync(path.join(verifyDir, "electron", "mod-loader.js")), true);
+        const modloaderVer = JSON.parse(
+            await fsp.readFile(path.join(verifyDir, "electron", "modloader-version.json"), "utf-8"),
+        );
+        const rootPkg = JSON.parse(await fsp.readFile(path.resolve("package.json"), "utf-8"));
+        assert.equal(modloaderVer.version, rootPkg.version);
 
         await restoreAsar(asarPath);
         const restoredBytes = await fsp.readFile(asarPath);
@@ -1032,5 +1037,180 @@ test("patchMainSource reload-game relaunches Electron when app.asar mtimeMs chan
         assert.equal(stats.exited, 0);
     } finally {
         await fsp.rm(tmp, { recursive: true, force: true });
+    }
+});
+
+
+test("mod-api /api/update-status checks, caches, invalidates on version bump, and handles offline errors", async () => {
+    const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), "tmod-update-api-"));
+    const prevEnv = process.env.TRAFFICITY_MODS_DIR;
+    const modsDir = path.join(tmp, "userData", "mods");
+    process.env.TRAFFICITY_MODS_DIR = modsDir;
+
+    try {
+        await fsp.mkdir(modsDir, { recursive: true });
+        const rootDir = path.join(tmp, "app");
+        await fsp.mkdir(path.join(rootDir, "electron"), { recursive: true });
+        await fsp.writeFile(
+            path.join(rootDir, "electron", "modloader-version.json"),
+            JSON.stringify({ version: "1.4.4" }),
+        );
+
+        let fetchCalls = 0;
+        let nextRelease = { version: "1.4.5", releaseUrl: "https://github.com/dyri0n/trafficity-mod-manager/releases/tag/v1.4.5" };
+        const handler = createModRequestHandler({
+            rootDir,
+            getPlayerSavesDir: async () => path.join(tmp, "userData", "saves"),
+            fetchLatestRelease: async () => {
+                fetchCalls += 1;
+                return nextRelease;
+            },
+        });
+
+        const server = http.createServer(async (req, res) => {
+            const url = new URL(req.url || "/", "http://127.0.0.1");
+            const handled = await handler(req, res, url);
+            if (!handled) {
+                res.statusCode = 404;
+                res.end("not handled");
+            }
+        });
+        await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+        const { port } = server.address();
+        const baseUrl = `http://127.0.0.1:${port}`;
+
+        try {
+            const res1 = await fetch(`${baseUrl}/api/update-status`);
+            const data1 = await res1.json();
+            assert.equal(res1.status, 200);
+            assert.equal(data1.ok, true);
+            assert.equal(data1.currentVersion, "1.4.4");
+            assert.equal(data1.latestVersion, "1.4.5");
+            assert.equal(data1.updateAvailable, true);
+            assert.equal(fetchCalls, 1);
+
+            // Second request uses cache without hitting fetchLatestRelease again
+            const res2 = await fetch(`${baseUrl}/api/update-status`);
+            const data2 = await res2.json();
+            assert.equal(data2.updateAvailable, true);
+            assert.equal(fetchCalls, 1);
+
+            // Bumping installed modloader version invalidates cache
+            await fsp.writeFile(
+                path.join(rootDir, "electron", "modloader-version.json"),
+                JSON.stringify({ version: "1.4.5" }),
+            );
+            const res3 = await fetch(`${baseUrl}/api/update-status`);
+            const data3 = await res3.json();
+            assert.equal(data3.currentVersion, "1.4.5");
+            assert.equal(data3.updateAvailable, false);
+            assert.equal(fetchCalls, 2);
+        } finally {
+            server.close();
+        }
+
+        // Offline / network failure degrades silently without crashing
+        await fsp.writeFile(
+            path.join(rootDir, "electron", "modloader-version.json"),
+            JSON.stringify({ version: "1.4.3" }),
+        );
+        const offlineHandler = createModRequestHandler({
+            rootDir,
+            getPlayerSavesDir: async () => path.join(tmp, "userData", "saves"),
+            fetchLatestRelease: async () => { throw new Error("network down"); },
+        });
+        const offlineServer = http.createServer(async (req, res) => {
+            const url = new URL(req.url || "/", "http://127.0.0.1");
+            await offlineHandler(req, res, url);
+        });
+        await new Promise((resolve) => offlineServer.listen(0, "127.0.0.1", resolve));
+        const offlinePort = offlineServer.address().port;
+        try {
+            const offRes = await fetch(`http://127.0.0.1:${offlinePort}/api/update-status`);
+            const offData = await offRes.json();
+            assert.equal(offRes.status, 200);
+            assert.equal(offData.ok, false);
+            assert.equal(offData.updateAvailable, false);
+        } finally {
+            offlineServer.close();
+        }
+    } finally {
+        if (prevEnv === undefined) delete process.env.TRAFFICITY_MODS_DIR;
+        else process.env.TRAFFICITY_MODS_DIR = prevEnv;
+        await fsp.rm(tmp, { recursive: true, force: true });
+    }
+});
+
+test("loader displays passive modloader update notice when /api/update-status reports an update", async () => {
+    const queryMap = new Map();
+    const elements = [];
+    const makeEl = (id = "") => {
+        const el = {
+            id,
+            style: {},
+            innerHTML: "",
+            textContent: "",
+            checked: false,
+            attached: new Map(),
+            addEventListener(type, fn) { el.attached.set(type, fn); },
+            querySelector(sel) {
+                if (sel.startsWith("#")) {
+                    const key = sel.slice(1);
+                    if (!queryMap.has(key)) queryMap.set(key, makeEl(key));
+                    return queryMap.get(key);
+                }
+                return makeEl();
+            },
+            querySelectorAll: () => [],
+            remove() {},
+        };
+        if (id) queryMap.set(id, el);
+        elements.push(el);
+        return el;
+    };
+
+    const prevFetch = globalThis.fetch;
+    globalThis.window = { addEventListener() {} };
+    globalThis.document = {
+        readyState: "complete",
+        head: { appendChild() {} },
+        body: { appendChild() {} },
+        getElementById: (id) => queryMap.get(id) || elements.find((e) => e.id === id) || null,
+        createElement: () => makeEl(),
+    };
+    globalThis.XMLHttpRequest = class {
+        open() {}
+        send() {
+            this.status = 200;
+            this.responseText = JSON.stringify({ mods: [], modsDir: "/tmp/mods", gameRelease: "trafficity@1.0.0+mismatch" });
+        }
+    };
+    globalThis.fetch = async (url) => {
+        if (String(url) === "/api/update-status") {
+            return {
+                ok: true,
+                json: async () => ({ ok: true, currentVersion: "1.4.4", latestVersion: "1.4.5", updateAvailable: true }),
+            };
+        }
+        return { ok: false, json: async () => ({}) };
+    };
+
+    try {
+        await import(`../runtime/loader.js?passive-update=${Date.now()}`);
+        await new Promise((r) => setTimeout(r, 20));
+        const banner = queryMap.get("tmod-update-banner");
+        const pill = queryMap.get("tmod-pill");
+        const vmnHint = queryMap.get("tmod-vmn-update-hint");
+        assert.ok(banner && banner.style.display === "block");
+        assert.match(banner.textContent, /1\.4\.5.*Update Now/i);
+        assert.ok(pill && /Update/.test(pill.textContent));
+        assert.ok(vmnHint && vmnHint.style.display === "block");
+        assert.match(vmnHint.textContent, /1\.4\.5/);
+    } finally {
+        if (prevFetch === undefined) delete globalThis.fetch;
+        else globalThis.fetch = prevFetch;
+        delete globalThis.window;
+        delete globalThis.document;
+        delete globalThis.XMLHttpRequest;
     }
 });
