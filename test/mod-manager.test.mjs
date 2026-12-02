@@ -161,7 +161,21 @@ test("mod-api serves mod catalog, toggles state, and blocks path traversal", asy
             assert.match(rawToml, /^# Keep comment/m);
             assert.match(rawToml, /^value = 5$/m);
 
-            // 2. Toggle on
+            // 2. Toggle on (same-origin allowed, cross-origin blocked)
+            const evilOriginRes = await fetch(`${baseUrl}/api/mods/toggle`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Origin: "https://evil.example" },
+                body: JSON.stringify({ id: "arrow-pan-mod", enabled: true }),
+            });
+            assert.equal(evilOriginRes.status, 403);
+
+            const sameOriginRes = await fetch(`${baseUrl}/api/mods/toggle`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Origin: baseUrl },
+                body: JSON.stringify({ id: "arrow-pan-mod", enabled: true }),
+            });
+            assert.equal(sameOriginRes.status, 200);
+
             const toggleRes = await fetch(`${baseUrl}/api/mods/toggle`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },

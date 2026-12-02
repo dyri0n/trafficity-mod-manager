@@ -534,12 +534,50 @@ const createModRequestHandler = ({ rootDir, getPlayerSavesDir }) => {
         }
     };
 
+    /** @param {string | undefined} hostHeader */
+    const isLoopbackHostHeader = (hostHeader) => {
+        if (typeof hostHeader !== "string" || !hostHeader.trim()) return true;
+        const raw = hostHeader.trim().toLowerCase();
+        const hostname = raw.startsWith("[")
+            ? raw.slice(1, raw.indexOf("]") === -1 ? raw.length : raw.indexOf("]"))
+            : raw.split(":")[0];
+        return hostname === "127.0.0.1" || hostname === "localhost" || hostname === "::1";
+    };
+
+    /** @param {import("node:http").IncomingMessage} req */
+    const isAllowedMutationRequest = (req) => {
+        const host = typeof req.headers.host === "string" ? req.headers.host.trim() : "";
+        if (host && !isLoopbackHostHeader(host)) {
+            return false;
+        }
+        const origin = typeof req.headers.origin === "string" ? req.headers.origin.trim() : "";
+        if (!origin) {
+            return true;
+        }
+        try {
+            const originUrl = new URL(origin);
+            if (originUrl.protocol !== "http:" || !isLoopbackHostHeader(originUrl.host)) {
+                return false;
+            }
+            if (host && originUrl.host.toLowerCase() !== host.toLowerCase()) {
+                return false;
+            }
+            return true;
+        } catch {
+            return false;
+        }
+    };
+
     /**
      * @param {import("node:http").IncomingMessage} req
      * @param {import("node:http").ServerResponse} res
      * @param {URL} url
      */
     return async (req, res, url) => {
+        if (req.method === "POST" && (url.pathname.startsWith("/api/mods/") || url.pathname.startsWith("/api/dev/")) && !isAllowedMutationRequest(req)) {
+            sendJson(res, 403, { error: "Forbidden origin or host" });
+            return true;
+        }
         if (url.pathname === "/api/mods" && req.method === "GET") {
             const modsDir = await resolveModsDir(getPlayerSavesDir);
             const listed = await listMods(modsDir);
