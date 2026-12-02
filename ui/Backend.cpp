@@ -34,6 +34,7 @@ Backend::Backend(QObject *parent)
     }
     QSettings appSettings(QStringLiteral("TrafficityModManager"), QStringLiteral("TrafficityModManager"));
     m_autoUpdateCheckEnabled = appSettings.value(QStringLiteral("autoUpdateCheckEnabled"), false).toBool();
+    m_gameDir = appSettings.value(QStringLiteral("gameDir")).toString().trimmed();
 
     refresh();
     if (m_autoUpdateCheckEnabled) {
@@ -63,6 +64,12 @@ void Backend::setGameDir(const QString &dir) {
         return;
     }
     m_gameDir = trimmed;
+    QSettings appSettings(QStringLiteral("TrafficityModManager"), QStringLiteral("TrafficityModManager"));
+    if (trimmed.isEmpty()) {
+        appSettings.remove(QStringLiteral("gameDir"));
+    } else {
+        appSettings.setValue(QStringLiteral("gameDir"), trimmed);
+    }
     emit stateChanged();
 }
 

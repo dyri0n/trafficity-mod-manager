@@ -6,6 +6,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
+#include <QSettings>
 #include <QTemporaryDir>
 #include <QTimer>
 
@@ -16,6 +17,8 @@ static int runSelfTest(int argc, char *argv[]) {
     if (!tmp.isValid()) return 1;
     const QString modsDir = tmp.filePath(QStringLiteral("mods"));
     qputenv("TRAFFICITY_MODS_DIR", modsDir.toUtf8());
+    QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, tmp.path());
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, tmp.path());
 
     QCoreApplication app(argc, argv);
     Backend backend;
@@ -90,6 +93,23 @@ static int runSelfTest(int argc, char *argv[]) {
         backend.isModUpdateAvailable(QStringLiteral("nonexistent-mod"), QStringLiteral("2.0.0"))) {
         qWarning("Self-test failed: isModUpdateAvailable check");
         return 8;
+    }
+
+    // Issue #2: Game Dir persistence across Backend restarts
+    const QString customGameDir = tmp.filePath(QStringLiteral("CustomTrafficity"));
+    backend.setGameDir(customGameDir);
+    {
+        Backend reloaded;
+        if (reloaded.gameDir() != customGameDir) {
+            qWarning("Self-test failed: gameDir did not persist across restart");
+            return 9;
+        }
+        reloaded.setGameDir(QString());
+        Backend cleared;
+        if (!cleared.gameDir().isEmpty()) {
+            qWarning("Self-test failed: clearing gameDir did not remove persisted value");
+            return 10;
+        }
     }
 
     qInfo("Backend self-test passed.");

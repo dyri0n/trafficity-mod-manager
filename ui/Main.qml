@@ -80,6 +80,17 @@ ApplicationWindow {
         }
     }
 
+    MouseArea {
+        anchors.fill: parent
+        z: -1
+        onPressed: (mouse) => {
+            if (gameDirField.activeFocus) {
+                root.contentItem.forceActiveFocus()
+            }
+            mouse.accepted = false
+        }
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 18
