@@ -1985,14 +1985,29 @@
                 body: JSON.stringify({ id: modId, config }),
             });
         },
-        addOverlay: (id, content) => {
+        addOverlay: (id, content, options) => {
+            const wantDock = Boolean(options && options.dock);
             const mount = () => {
                 let host = /** @type {HTMLDivElement | null} */ (document.getElementById(`tmod-overlay-${id}`));
                 if (!host) {
                     host = document.createElement("div");
                     host.id = `tmod-overlay-${id}`;
                     isolateUiElement(host);
-                    document.body.appendChild(host);
+                    if (wantDock) {
+                        host.setAttribute("data-tmod-dock", "pill");
+                        host.style.pointerEvents = "auto";
+                        const dock = document.getElementById("tmod-pill-dock");
+                        (dock || document.body).appendChild(host);
+                    } else {
+                        document.body.appendChild(host);
+                    }
+                } else if (wantDock) {
+                    host.setAttribute("data-tmod-dock", "pill");
+                    host.style.pointerEvents = "auto";
+                    const dock = document.getElementById("tmod-pill-dock");
+                    if (dock && host.parentElement !== dock) {
+                        dock.appendChild(host);
+                    }
                 }
                 if (typeof content === "string") {
                     host.innerHTML = content;
@@ -2239,7 +2254,8 @@
         const style = document.createElement("style");
         style.textContent = `
             #trafficity-mod-manager-root { position: fixed; inset: 0; pointer-events: none; font-family: system-ui, -apple-system, sans-serif; }
-            #tmod-pill { pointer-events: auto; position: fixed; right: 14px; bottom: 14px; z-index: 10; background: rgba(18, 22, 30, 0.88); color: #f3f6fc; border: 1px solid rgba(255,255,255,0.16); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; backdrop-filter: blur(8px); box-shadow: 0 4px 16px rgba(0,0,0,0.35); display: inline-flex; align-items: center; }
+            #tmod-pill-dock { position: fixed; right: 14px; bottom: 14px; z-index: 10; display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; pointer-events: none; }
+            #tmod-pill { pointer-events: auto; position: relative; flex-shrink: 0; background: rgba(18, 22, 30, 0.88); color: #f3f6fc; border: 1px solid rgba(255,255,255,0.16); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; backdrop-filter: blur(8px); box-shadow: 0 4px 16px rgba(0,0,0,0.35); display: inline-flex; align-items: center; }
             #tmod-pill:hover { background: rgba(34, 42, 58, 0.96); }
             #tmod-pill.tmod-has-update { background: rgba(6, 95, 70, 0.92); border-color: #10b981; color: #ecfdf5; animation: tmod-update-aura 2.4s ease-out infinite; }
             #tmod-pill.tmod-has-update:hover { background: rgba(4, 120, 87, 0.96); }
@@ -2294,7 +2310,9 @@
         root.id = "trafficity-mod-manager-root";
         isolateUiElement(root);
         root.innerHTML = `
-            <button id="tmod-pill" title="Open Mod Manager (F9)"><span class="tmod-pill-viewport"><span class="tmod-pill-track" id="tmod-pill-track">Mods (${enabledMods.length})</span></span></button>
+            <div id="tmod-pill-dock">
+                <button id="tmod-pill" title="Open Mod Manager (F9)"><span class="tmod-pill-viewport"><span class="tmod-pill-track" id="tmod-pill-track">Mods (${enabledMods.length})</span></span></button>
+            </div>
             <div id="tmod-drawer">
                 <div class="tmod-header">
                     <h3>Trafficity Mod Manager</h3>
@@ -2319,6 +2337,15 @@
             </div>
         `;
         document.body.appendChild(root);
+
+        const pillDock = root.querySelector("#tmod-pill-dock");
+        if (pillDock && typeof document.querySelectorAll === "function") {
+            for (const docked of document.querySelectorAll('[data-tmod-dock="pill"]')) {
+                if (docked.parentElement !== pillDock) {
+                    pillDock.appendChild(docked);
+                }
+            }
+        }
 
         root.querySelector("#tmod-pill")?.addEventListener("click", toggleManagerDrawer);
         root.querySelector("#tmod-close")?.addEventListener("click", toggleManagerDrawer);

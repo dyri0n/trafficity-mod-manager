@@ -28,6 +28,13 @@
     user-select: none;
 }
 
+#tmod-pill-dock #tmod-measuring-grid-hud {
+    position: static;
+    right: auto;
+    bottom: auto;
+    z-index: auto;
+}
+
 #tmod-measuring-grid-hud button {
     background: rgba(255, 255, 255, 0.1);
     color: #f3f6fc;
