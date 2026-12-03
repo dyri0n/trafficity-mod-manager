@@ -127,6 +127,12 @@ This file documents the observed architecture of **Trafficity** (Steam App ID `5
 - **Tests:** Run `npm test` (`tsc -p jsconfig.json --noEmit` + `node --test test/*.test.mjs examples/*/*.test.mjs`) and `npm run test:ui` (`./bin/trafficity-mod-manager --self-test`).
 - **Game Keybindings Reference:** See [`GAME_BINDINGS.md`](GAME_BINDINGS.md).
 
+### Branching & Release Flow (`main` vs `beta`)
+- **Two always-live branches:** `main` (stable) and `beta` (rolling beta integration).
+- **Rolling beta releases:** Push/merge upcoming features and fixes to `beta` (PRs for beta features should target `beta`). `.github/workflows/release-mods.yml` automatically builds portable Linux/Windows bundles, stamps `<base>-beta.<N>` into the staged `package.json`, and publishes a GitHub Pre-release (`v<base>-beta.<N>`, `prerelease: true`, `make_latest: false`) without affecting `releases/latest` or stable users. Include `[skip release]` in a commit message on `beta` for doc-only updates that should not cut a new pre-release.
+- **Opt-in beta auto-updates:** Testers enable **Beta updates** in the Qt6 UI (or run `node src/updater.mjs --check --channel beta`) to get 1-click updates across `-beta.N` builds and seamlessly graduate onto stable `v<base>` once promoted. In-game `/api/update-status` automatically tracks pre-releases when the installed modloader version contains `-`.
+- **Promoting `beta` → `main` (stable release):** Merge `beta` into `main` (`git checkout main && git merge --no-ff beta`), tag `v<base>` (`git tag -a v<base> -m "Release v<base>"`), and push `main` + tag (which publishes the stable Latest Release and auto-closes linked `fixes #N` issues). Then bump `package.json` on `beta` to the next target version and continue committing on `beta`.
+
 ## Live Inspection Command Map (`dev-bridge`)
 
 When `dev-bridge` is enabled in the running game, prefer `npm run dev-console` / `npm run dev-eval` (or the `npm run mcp` server) instead of asking the user to copy/paste snippets into DevTools:

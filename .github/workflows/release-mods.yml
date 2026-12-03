@@ -1,3 +1,6 @@
+# Release workflow for both stable (`main` tags: vX.Y.Z -> Latest Release)
+# and rolling beta (`beta` branch pushes -> auto-versioned vX.Y.Z-beta.N Pre-release).
+# Include `[skip release]` in a `beta` commit message to skip cutting a pre-release on doc-only pushes.
 name: Release Portable Bundles & Mods
 
 on:
@@ -20,6 +23,7 @@ jobs:
       release_tag: ${{ steps.version.outputs.release_tag }}
       bundle_version: ${{ steps.version.outputs.bundle_version }}
       is_prerelease: ${{ steps.version.outputs.is_prerelease }}
+      should_release: ${{ steps.version.outputs.should_release }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,9 +38,12 @@ jobs:
         id: version
         run: |
           BASE_VER=$(node -p "require('./package.json').version.replace(/-.*$/, '')")
+          COMMIT_MSG=$(git log -1 --pretty=%B)
+          SHOULD_RELEASE="false"
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF_NAME}"
             BUNDLE_VER="${TAG#v}"
+            SHOULD_RELEASE="true"
             if [[ "${TAG}" == *-* ]]; then
               IS_PRE="true"
             else
@@ -54,6 +61,9 @@ jobs:
             TAG="v${BASE_VER}-beta.${NEXT_N}"
             BUNDLE_VER="${BASE_VER}-beta.${NEXT_N}"
             IS_PRE="true"
+            if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]] || [[ "${COMMIT_MSG}" != *"[skip release]"* ]]; then
+              SHOULD_RELEASE="true"
+            fi
           else
             TAG=""
             BUNDLE_VER="${BASE_VER}"
@@ -62,10 +72,12 @@ jobs:
           echo "release_tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "bundle_version=${BUNDLE_VER}" >> "$GITHUB_OUTPUT"
           echo "is_prerelease=${IS_PRE}" >> "$GITHUB_OUTPUT"
-          echo "Resolved release_tag=${TAG} bundle_version=${BUNDLE_VER} is_prerelease=${IS_PRE}"
+          echo "should_release=${SHOULD_RELEASE}" >> "$GITHUB_OUTPUT"
+          echo "Resolved release_tag=${TAG} bundle_version=${BUNDLE_VER} is_prerelease=${IS_PRE} should_release=${SHOULD_RELEASE}"
 
   package-mods:
     needs: verify
+    if: needs.verify.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -86,6 +98,7 @@ jobs:
 
   build-linux:
     needs: verify
+    if: needs.verify.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -140,6 +153,7 @@ jobs:
 
   build-windows:
     needs: verify
+    if: needs.verify.outputs.should_release == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -206,7 +220,7 @@ jobs:
 
   release:
     needs: [verify, package-mods, build-linux, build-windows]
-    if: startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/beta'
+    if: needs.verify.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
