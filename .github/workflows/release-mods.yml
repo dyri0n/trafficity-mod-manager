@@ -2,6 +2,8 @@ name: Release Portable Bundles & Mods
 
 on:
   push:
+    branches:
+      - beta
     tags:
       - "v*"
       - "release-*"
@@ -14,14 +16,53 @@ jobs:
   verify:
     name: Typecheck & Unit Tests
     runs-on: ubuntu-latest
+    outputs:
+      release_tag: ${{ steps.version.outputs.release_tag }}
+      bundle_version: ${{ steps.version.outputs.bundle_version }}
+      is_prerelease: ${{ steps.version.outputs.is_prerelease }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: "npm"
       - run: npm ci
       - run: npm test
+      - name: Resolve release tag and bundle version
+        id: version
+        run: |
+          BASE_VER=$(node -p "require('./package.json').version.replace(/-.*$/, '')")
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            BUNDLE_VER="${TAG#v}"
+            if [[ "${TAG}" == *-* ]]; then
+              IS_PRE="true"
+            else
+              IS_PRE="false"
+            fi
+          elif [[ "${GITHUB_REF}" == "refs/heads/beta" ]]; then
+            MAX_N=0
+            for t in $(git tag -l "v${BASE_VER}-beta.*"); do
+              n="${t##*beta.}"
+              if [[ "$n" =~ ^[0-9]+$ ]] && (( n > MAX_N )); then
+                MAX_N=$n
+              fi
+            done
+            NEXT_N=$((MAX_N + 1))
+            TAG="v${BASE_VER}-beta.${NEXT_N}"
+            BUNDLE_VER="${BASE_VER}-beta.${NEXT_N}"
+            IS_PRE="true"
+          else
+            TAG=""
+            BUNDLE_VER="${BASE_VER}"
+            IS_PRE="true"
+          fi
+          echo "release_tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "bundle_version=${BUNDLE_VER}" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=${IS_PRE}" >> "$GITHUB_OUTPUT"
+          echo "Resolved release_tag=${TAG} bundle_version=${BUNDLE_VER} is_prerelease=${IS_PRE}"
 
   package-mods:
     needs: verify
@@ -72,6 +113,15 @@ jobs:
           cp bin/trafficity-mod-manager "$STAGE/bin/"
           cp -r src runtime types docs node_modules "$STAGE/"
           cp package.json package-lock.json registry.json README.md MODDING.md GAME_BINDINGS.md launch-app.sh "$STAGE/"
+          BUNDLE_VER="${{ needs.verify.outputs.bundle_version }}" node -e '
+            const fs = require("node:fs");
+            const p = "trafficity-mod-manager-linux-x64/package.json";
+            const pkg = JSON.parse(fs.readFileSync(p, "utf8"));
+            if (process.env.BUNDLE_VER) {
+              pkg.version = process.env.BUNDLE_VER;
+              fs.writeFileSync(p, JSON.stringify(pkg, null, 2) + "\n", "utf8");
+            }
+          '
           for dir in examples/*/; do
             name=$(basename "$dir")
             mkdir -p "$STAGE/examples/$name"
@@ -140,6 +190,8 @@ jobs:
           foreach ($f in @("package.json", "package-lock.json", "registry.json", "README.md", "MODDING.md", "GAME_BINDINGS.md", "launch-app.bat")) {
             Copy-Item $f "$stage\" -Force
           }
+          $env:BUNDLE_VER = "${{ needs.verify.outputs.bundle_version }}"
+          node -e 'const fs=require("node:fs"); const p="trafficity-mod-manager-windows-x64/package.json"; const pkg=JSON.parse(fs.readFileSync(p,"utf8")); if(process.env.BUNDLE_VER){ pkg.version=process.env.BUNDLE_VER; fs.writeFileSync(p, JSON.stringify(pkg,null,2)+"\n","utf8"); }'
           Get-ChildItem examples -Directory | ForEach-Object {
             $dst = "$stage\examples\$($_.Name)"
             New-Item -ItemType Directory -Force -Path $dst | Out-Null
@@ -153,8 +205,8 @@ jobs:
           path: trafficity-mod-manager-windows-x64.zip
 
   release:
-    needs: [package-mods, build-linux, build-windows]
-    if: startsWith(github.ref, 'refs/tags/')
+    needs: [verify, package-mods, build-linux, build-windows]
+    if: startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/beta'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -174,6 +226,10 @@ jobs:
       - name: Create or update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ needs.verify.outputs.release_tag }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ needs.verify.outputs.is_prerelease == 'true' }}
+          make_latest: ${{ needs.verify.outputs.is_prerelease == 'true' && 'false' || 'true' }}
           files: |
             artifacts/dist-zips/*.zip
             artifacts/linux-bundle/*
