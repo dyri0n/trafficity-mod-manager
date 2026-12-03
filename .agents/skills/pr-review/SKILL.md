@@ -57,14 +57,18 @@ If `registry.json` changed, verify **all** of the following before approving:
    unzip -q mod.zip -d unpacked
    ```
 
-3. **Manifest & Code Security Audit (Inside `unpacked/`)**
-   Read `mod.json`, `settings.toml` (if any), and **every** `.js`/`.mjs` file in the ZIP:
-   - `mod.json` has valid `id`, `name`, `version`, `entry`, `modloaderVersion` matching `registry.json`.
-   - **Security red flags (automatic blocker)**:
+3. **Manifest, Idempotency & Cybersecurity Audit (Inside `unpacked/`)**
+   Read `mod.json`, `settings.toml` (if any), and **every** `.js`/`.mjs` file in the ZIP, and run `node --check` on all `.js`/`.mjs` files:
+   - **Manifest**: `mod.json` has valid `id`, `name`, `version`, `entry`, `modloaderVersion` matching `registry.json`.
+   - **Idempotency & upgrade safety**:
+     - Re-installing/updating cleanly overwrites by `id` without duplicate entries or folders.
+     - `settings.toml` keeps clean defaults and preserves existing user settings across upgrades (no breaking key renames without fallback).
+     - Mod initializes cleanly without assuming first-install state or leaving duplicate hooks/listeners on reload.
+   - **Cybersecurity red flags (automatic blocker)**:
      - Obfuscated/minified-without-source code that cannot be audited.
      - Unexpected network calls (`fetch`, `XMLHttpRequest`, `WebSocket`, `navigator.sendBeacon`) to external servers.
      - Dynamic code execution (`eval`, `new Function`, injecting remote `<script>` tags).
-     - Reading/exfiltrating unrelated local files, cookies, tokens, or abusing `trafficityDesktop` IPC.
+     - Reading/exfiltrating unrelated local files, cookies, tokens, prototype pollution, or abusing `trafficityDesktop` IPC.
    - **Quality check**: Uses `TrafficityMods` / `game.*` cleanly without breaking other mods or leaking global listeners without cleanup.
 
 ---
@@ -108,5 +112,28 @@ Present a concise report to the maintainer with:
    - Blockers (must fix before merge)
    - Non-blocking suggestions (optional improvements)
    - Verified checks (tests, SHA-256, security, DX)
-4. **Ready-to-Paste GitHub Comment**: Short, polite, actionable review message the maintainer can paste directly into GitHub.
+4. **Ready-to-Paste GitHub Comment**: Use the minimal failure-only format below (do **not** list passing checks or recite details the contributor already knows, and avoid em dashes `—`):
+
+   *When passing:*
+   ```markdown
+   Thanks for the PR! Everything checks out.
+
+   **Heads-up:** (optional, omit if none)
+   - <non-blocking tip>
+
+   Approved and ready to merge.
+   ```
+
+   *When NOT passing:*
+   ```markdown
+   Thanks for the PR! A few things need attention before merging:
+
+   ### Blockers
+   - **<Failed check>:** <what failed and how to fix>
+
+   ### Non-blocking tips (optional, omit if none)
+   - <helpful tip>
+
+   Once these are addressed, I'll re-run the checks.
+   ```
 5. **Cleanup**: Remind to remove temporary branch/files (`git branch -D pr-<N>` and `rm -rf /tmp/pr-<N>-audit`) once done.
