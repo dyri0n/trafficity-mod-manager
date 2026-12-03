@@ -12,6 +12,9 @@ const DEFAULT_APP_ROOT = path.resolve(__dirname, "..");
 export const DEFAULT_LATEST_RELEASE_API =
     "https://api.github.com/repos/dyri0n/trafficity-mod-manager/releases/latest";
 
+export const DEFAULT_RELEASES_API =
+    "https://api.github.com/repos/dyri0n/trafficity-mod-manager/releases?per_page=10";
+
 export const ALLOWED_DOWNLOAD_HOSTS = Object.freeze([
     "github.com",
     "api.github.com",
@@ -36,30 +39,52 @@ export const isAllowedDownloadUrl = (urlStr) => {
 };
 
 /**
- * Compares two semver strings (`"v1.4.4"` vs `"1.4.5"`). Returns `-1`, `0`, or `1`.
+ * Compares two semver strings (`"v1.4.4"`, `"1.4.5-beta.1"`, `"1.4.5"`). Returns `-1`, `0`, or `1`.
+ * Pre-release versions sort lower than their corresponding stable release (`1.4.5-beta.1 < 1.4.5`).
  * @param {string} a
  * @param {string} b
  * @returns {-1 | 0 | 1}
  */
 export const compareSemver = (a, b) => {
     /** @param {string} v */
-    const parse = (v) =>
-        String(v || "0.0.0")
-            .trim()
-            .replace(/^v/i, "")
-            .split("-")[0]
-            .split(".")
-            .map((part) => Number.parseInt(part, 10) || 0);
+    const parse = (v) => {
+        const cleaned = String(v || "0.0.0").trim().replace(/^v/i, "").split("+")[0];
+        const dashIdx = cleaned.indexOf("-");
+        const coreStr = dashIdx >= 0 ? cleaned.slice(0, dashIdx) : cleaned;
+        const preStr = dashIdx >= 0 ? cleaned.slice(dashIdx + 1) : "";
+        const core = coreStr.split(".").map((part) => Number.parseInt(part, 10) || 0);
+        const pre = preStr ? preStr.split(".") : [];
+        return { core, pre };
+    };
     const pa = parse(a);
     const pb = parse(b);
-    const len = Math.max(pa.length, pb.length, 3);
+    const len = Math.max(pa.core.length, pb.core.length, 3);
     for (let i = 0; i < len; i++) {
-        const va = pa[i] || 0;
-        const vb = pb[i] || 0;
+        const va = pa.core[i] || 0;
+        const vb = pb.core[i] || 0;
         if (va < vb) return -1;
         if (va > vb) return 1;
     }
-    return 0;
+    if (pa.pre.length === 0 && pb.pre.length === 0) return 0;
+    if (pa.pre.length === 0) return 1;
+    if (pb.pre.length === 0) return -1;
+    const preLen = Math.min(pa.pre.length, pb.pre.length);
+    for (let i = 0; i < preLen; i++) {
+        const aId = pa.pre[i];
+        const bId = pb.pre[i];
+        const aNum = /^\d+$/.test(aId) ? Number.parseInt(aId, 10) : null;
+        const bNum = /^\d+$/.test(bId) ? Number.parseInt(bId, 10) : null;
+        if (aNum !== null && bNum !== null) {
+            if (aNum < bNum) return -1;
+            if (aNum > bNum) return 1;
+        } else if (aNum !== null || bNum !== null) {
+            return aNum !== null ? -1 : 1;
+        } else if (aId !== bId) {
+            return aId < bId ? -1 : 1;
+        }
+    }
+    if (pa.pre.length === pb.pre.length) return 0;
+    return pa.pre.length < pb.pre.length ? -1 : 1;
 };
 
 /**
@@ -109,6 +134,7 @@ export const selectPlatformAsset = (assets, platform = process.platform) => {
  * @param {{
  *   appRoot?: string,
  *   currentVersion?: string,
+ *   channel?: "stable" | "beta",
  *   apiUrl?: string,
  *   platform?: string,
  *   timeoutMs?: number,
@@ -118,6 +144,7 @@ export const selectPlatformAsset = (assets, platform = process.platform) => {
 export const checkForUpdate = async (options = {}) => {
     const appRoot = options.appRoot || DEFAULT_APP_ROOT;
     const isGitClone = fs.existsSync(path.join(appRoot, ".git"));
+    const channel = options.channel === "beta" ? "beta" : "stable";
     let currentVersion = options.currentVersion || "";
     if (!currentVersion) {
         try {
@@ -128,7 +155,7 @@ export const checkForUpdate = async (options = {}) => {
         }
     }
 
-    const apiUrl = options.apiUrl || DEFAULT_LATEST_RELEASE_API;
+    const apiUrl = options.apiUrl || (channel === "beta" ? DEFAULT_RELEASES_API : DEFAULT_LATEST_RELEASE_API);
     const timeoutMs = options.timeoutMs ?? 3000;
     const allowUrl = (/** @type {string} */ u) => Boolean(options.allowInsecureHostsForTest) || isAllowedDownloadUrl(u);
 
@@ -144,6 +171,8 @@ export const checkForUpdate = async (options = {}) => {
             return {
                 ok: false,
                 updateAvailable: false,
+                channel,
+                isPrerelease: false,
                 currentVersion,
                 latestVersion: currentVersion,
                 isGitClone,
@@ -156,9 +185,42 @@ export const checkForUpdate = async (options = {}) => {
             };
         }
 
-        const release = /** @type {{ tag_name?: string, html_url?: string, body?: string, assets?: Array<{ name?: string, browser_download_url?: string }> }} */ (
-            await res.json()
-        );
+        /** @typedef {{ tag_name?: string, html_url?: string, body?: string, draft?: boolean, prerelease?: boolean, assets?: Array<{ name?: string, browser_download_url?: string }> }} GitHubRelease */
+        const payload = /** @type {GitHubRelease | GitHubRelease[]} */ (await res.json());
+        /** @type {GitHubRelease | null} */
+        let release = null;
+        if (Array.isArray(payload)) {
+            const candidates = payload.filter(
+                (r) =>
+                    r &&
+                    !r.draft &&
+                    typeof r.tag_name === "string" &&
+                    r.tag_name.trim().length > 0 &&
+                    (channel === "beta" || !r.prerelease),
+            );
+            candidates.sort((a, b) => compareSemver(String(b.tag_name || ""), String(a.tag_name || "")));
+            release = candidates[0] || null;
+        } else if (payload && typeof payload === "object") {
+            release = payload;
+        }
+
+        if (!release) {
+            return {
+                ok: true,
+                updateAvailable: false,
+                channel,
+                isPrerelease: false,
+                currentVersion,
+                latestVersion: currentVersion,
+                isGitClone,
+                releaseUrl: "",
+                assetName: null,
+                assetUrl: null,
+                sha256: null,
+                notes: "",
+            };
+        }
+
         const latestVersion = String(release.tag_name || "").replace(/^v/i, "").trim() || currentVersion;
         const updateAvailable = compareSemver(currentVersion, latestVersion) < 0;
         const releaseUrl = typeof release.html_url === "string" && allowUrl(release.html_url) ? release.html_url : "";
@@ -187,6 +249,8 @@ export const checkForUpdate = async (options = {}) => {
         return {
             ok: true,
             updateAvailable,
+            channel,
+            isPrerelease: Boolean(release.prerelease),
             currentVersion,
             latestVersion,
             isGitClone,
@@ -200,6 +264,8 @@ export const checkForUpdate = async (options = {}) => {
         return {
             ok: false,
             updateAvailable: false,
+            channel,
+            isPrerelease: false,
             currentVersion,
             latestVersion: currentVersion,
             isGitClone,
@@ -295,6 +361,7 @@ const extractArchiveToStage = (archivePath, stageDir, platform = process.platfor
  * Downloads, SHA-256 verifies, and applies a portable Trafficity Mod Manager update.
  * @param {{
  *   appRoot?: string,
+ *   channel?: "stable" | "beta",
  *   apiUrl?: string,
  *   platform?: string,
  *   pid?: number,
@@ -408,14 +475,18 @@ export const applyUpdate = async (options = {}) => {
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 if (isMain) {
     const args = process.argv.slice(2);
+    const channelIdx = args.indexOf("--channel");
+    const rawChannel = channelIdx !== -1 ? args[channelIdx + 1] : "stable";
+    /** @type {"stable" | "beta"} */
+    const channel = rawChannel === "beta" ? "beta" : "stable";
     if (args.includes("--apply")) {
         const pidIdx = args.indexOf("--pid");
         const pid = pidIdx !== -1 ? Number.parseInt(args[pidIdx + 1] || "0", 10) : 0;
-        const result = await applyUpdate({ pid });
+        const result = await applyUpdate({ pid, channel });
         process.stdout.write(JSON.stringify(result, null, 2) + "\n");
         if (!result.ok) process.exitCode = 1;
     } else {
-        const result = await checkForUpdate();
+        const result = await checkForUpdate({ channel });
         process.stdout.write(JSON.stringify(result, null, 2) + "\n");
     }
 }

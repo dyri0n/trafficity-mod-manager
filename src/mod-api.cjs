@@ -487,6 +487,7 @@ const listMods = async (modsDir) => {
 
 const UPDATE_CHECK_TTL_MS = 6 * 60 * 60 * 1000;
 const LATEST_RELEASE_API_URL = "https://api.github.com/repos/dyri0n/trafficity-mod-manager/releases/latest";
+const LATEST_RELEASES_LIST_API_URL = "https://api.github.com/repos/dyri0n/trafficity-mod-manager/releases?per_page=10";
 
 /**
  * @param {string} aRaw
@@ -495,24 +496,47 @@ const LATEST_RELEASE_API_URL = "https://api.github.com/repos/dyri0n/trafficity-m
 const compareModloaderSemver = (aRaw, bRaw) => {
     /** @param {string} raw */
     const parse = (raw) => {
-        const cleaned = String(raw || "").trim().replace(/^v/i, "").split("+")[0].split("-")[0];
-        const parts = cleaned.split(".");
+        const cleaned = String(raw || "").trim().replace(/^v/i, "").split("+")[0];
+        const dashIdx = cleaned.indexOf("-");
+        const coreStr = dashIdx >= 0 ? cleaned.slice(0, dashIdx) : cleaned;
+        const preStr = dashIdx >= 0 ? cleaned.slice(dashIdx + 1) : "";
+        const parts = coreStr.split(".");
         if (parts.length === 0 || parts.length > 3) return null;
         const nums = parts.map((p) => Number(p));
         if (nums.some((n) => !Number.isInteger(n) || n < 0)) return null;
-        return [nums[0] || 0, nums[1] || 0, nums[2] || 0];
+        return { core: [nums[0] || 0, nums[1] || 0, nums[2] || 0], pre: preStr ? preStr.split(".") : [] };
     };
     const a = parse(aRaw);
     const b = parse(bRaw);
     if (!a || !b) return 0;
     for (let i = 0; i < 3; i++) {
-        if (a[i] !== b[i]) return a[i] > b[i] ? 1 : -1;
+        if (a.core[i] !== b.core[i]) return a.core[i] > b.core[i] ? 1 : -1;
     }
-    return 0;
+    if (a.pre.length === 0 && b.pre.length === 0) return 0;
+    if (a.pre.length === 0) return 1;
+    if (b.pre.length === 0) return -1;
+    const preLen = Math.min(a.pre.length, b.pre.length);
+    for (let i = 0; i < preLen; i++) {
+        const aId = a.pre[i];
+        const bId = b.pre[i];
+        const aNum = /^\d+$/.test(aId) ? Number.parseInt(aId, 10) : null;
+        const bNum = /^\d+$/.test(bId) ? Number.parseInt(bId, 10) : null;
+        if (aNum !== null && bNum !== null) {
+            if (aNum !== bNum) return aNum > bNum ? 1 : -1;
+        } else if (aNum !== null || bNum !== null) {
+            return aNum !== null ? -1 : 1;
+        } else if (aId !== bId) {
+            return aId > bId ? 1 : -1;
+        }
+    }
+    if (a.pre.length === b.pre.length) return 0;
+    return a.pre.length > b.pre.length ? 1 : -1;
 };
 
-const defaultFetchLatestRelease = async () => {
-    const res = await fetch(LATEST_RELEASE_API_URL, {
+/** @param {boolean} [includePrereleases] */
+const defaultFetchLatestRelease = async (includePrereleases = false) => {
+    const url = includePrereleases ? LATEST_RELEASES_LIST_API_URL : LATEST_RELEASE_API_URL;
+    const res = await fetch(url, {
         headers: {
             Accept: "application/vnd.github+json",
             "User-Agent": "trafficity-mod-manager",
@@ -520,7 +544,18 @@ const defaultFetchLatestRelease = async () => {
         signal: AbortSignal.timeout(2500),
     });
     if (!res.ok) return null;
-    const data = /** @type {{ tag_name?: unknown, html_url?: unknown }} */ (await res.json());
+    const payload = await res.json();
+    /** @type {{ tag_name?: unknown, html_url?: unknown, draft?: unknown, prerelease?: unknown } | null} */
+    let data = null;
+    if (Array.isArray(payload)) {
+        const candidates = payload.filter(
+            (r) => r && !r.draft && typeof r.tag_name === "string" && r.tag_name.trim().length > 0 && (includePrereleases || !r.prerelease),
+        );
+        candidates.sort((a, b) => compareModloaderSemver(String(b.tag_name || ""), String(a.tag_name || "")));
+        data = candidates[0] || null;
+    } else if (payload && typeof payload === "object") {
+        data = payload;
+    }
     const version = typeof data?.tag_name === "string" ? data.tag_name.trim().replace(/^v/i, "") : "";
     if (!version) return null;
     return {
@@ -533,7 +568,7 @@ const defaultFetchLatestRelease = async () => {
  * @param {{
  *   rootDir: string,
  *   getPlayerSavesDir: () => Promise<string> | string,
- *   fetchLatestRelease?: () => Promise<{ version: string, releaseUrl?: string | null } | null>,
+ *   fetchLatestRelease?: (includePrereleases?: boolean) => Promise<{ version: string, releaseUrl?: string | null } | null>,
  * }} options
  */
 const createModRequestHandler = ({ rootDir, getPlayerSavesDir, fetchLatestRelease = defaultFetchLatestRelease }) => {
@@ -632,7 +667,8 @@ const createModRequestHandler = ({ rootDir, getPlayerSavesDir, fetchLatestReleas
             // Cache miss or unreadable; continue to live check.
         }
         try {
-            const latest = await fetchLatestRelease();
+            const includePrereleases = currentVersion.includes("-");
+            const latest = await fetchLatestRelease(includePrereleases);
             if (!latest || !latest.version) {
                 return { ok: false, currentVersion, latestVersion: null, updateAvailable: false, releaseUrl: null };
             }

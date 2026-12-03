@@ -137,6 +137,17 @@ static int runSelfTest(int argc, char *argv[]) {
         return 13;
     }
 
+    // Opt-in beta update channel persistence
+    backend.setBetaUpdatesEnabled(true);
+    {
+        Backend reloadedBeta;
+        if (!reloadedBeta.betaUpdatesEnabled()) {
+            qWarning("Self-test failed: betaUpdatesEnabled did not persist");
+            return 14;
+        }
+        reloadedBeta.setBetaUpdatesEnabled(false);
+    }
+
     qInfo("Backend self-test passed.");
     return 0;
 }

@@ -37,6 +37,7 @@ class Backend : public QObject {
     Q_PROPERTY(bool isGitClone READ isGitClone NOTIFY updateChanged)
     Q_PROPERTY(bool canApplyUpdate READ canApplyUpdate NOTIFY updateChanged)
     Q_PROPERTY(bool autoUpdateCheckEnabled READ autoUpdateCheckEnabled WRITE setAutoUpdateCheckEnabled NOTIFY updateChanged)
+    Q_PROPERTY(bool betaUpdatesEnabled READ betaUpdatesEnabled WRITE setBetaUpdatesEnabled NOTIFY updateChanged)
 
 public:
     explicit Backend(QObject *parent = nullptr);
@@ -70,6 +71,8 @@ public:
     bool canApplyUpdate() const { return !m_isGitClone && !m_updateAssetUrl.isEmpty() && !m_updateSha256.isEmpty(); }
     bool autoUpdateCheckEnabled() const { return m_autoUpdateCheckEnabled; }
     void setAutoUpdateCheckEnabled(bool enabled);
+    bool betaUpdatesEnabled() const { return m_betaUpdatesEnabled; }
+    void setBetaUpdatesEnabled(bool enabled);
 
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void patchGame();
@@ -136,7 +139,7 @@ private:
     QString m_gameDir;
     QString m_modsDir;
     QString m_gameRelease;
-    QString m_modloaderVersion = QStringLiteral("1.4.4");
+    QString m_modloaderVersion = QStringLiteral("1.4.5");
     QString m_statusText = QStringLiteral("Checking...");
     bool m_isPatched = false;
     bool m_isFound = false;
@@ -161,6 +164,7 @@ private:
     QString m_updateSha256;
     bool m_isGitClone = false;
     bool m_autoUpdateCheckEnabled = false;
+    bool m_betaUpdatesEnabled = false;
     QFileSystemWatcher *m_modsWatcher = nullptr;
     QTimer *m_modsWatchTimer = nullptr;
 };

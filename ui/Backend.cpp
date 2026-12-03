@@ -34,6 +34,7 @@ Backend::Backend(QObject *parent)
     }
     QSettings appSettings(QStringLiteral("TrafficityModManager"), QStringLiteral("TrafficityModManager"));
     m_autoUpdateCheckEnabled = appSettings.value(QStringLiteral("autoUpdateCheckEnabled"), false).toBool();
+    m_betaUpdatesEnabled = appSettings.value(QStringLiteral("betaUpdatesEnabled"), m_modloaderVersion.contains(QLatin1Char('-'))).toBool();
     m_gameDir = appSettings.value(QStringLiteral("gameDir")).toString().trimmed();
 
     refresh();
@@ -981,6 +982,17 @@ void Backend::setAutoUpdateCheckEnabled(bool enabled) {
     }
 }
 
+void Backend::setBetaUpdatesEnabled(bool enabled) {
+    if (m_betaUpdatesEnabled == enabled) {
+        return;
+    }
+    m_betaUpdatesEnabled = enabled;
+    QSettings appSettings(QStringLiteral("TrafficityModManager"), QStringLiteral("TrafficityModManager"));
+    appSettings.setValue(QStringLiteral("betaUpdatesEnabled"), enabled);
+    emit updateChanged();
+    checkForUpdate();
+}
+
 void Backend::checkForUpdate() {
     const QString scriptPath = QDir(m_repoRoot).filePath(QStringLiteral("src/updater.mjs"));
     if (!QFile::exists(scriptPath)) {
@@ -1018,7 +1030,11 @@ void Backend::checkForUpdate() {
     connect(proc, &QProcess::errorOccurred, this, [proc](QProcess::ProcessError) {
         proc->deleteLater();
     });
-    proc->start(QStringLiteral("node"), {scriptPath, QStringLiteral("--check")});
+    proc->start(QStringLiteral("node"),
+                {scriptPath,
+                 QStringLiteral("--check"),
+                 QStringLiteral("--channel"),
+                 m_betaUpdatesEnabled ? QStringLiteral("beta") : QStringLiteral("stable")});
 }
 
 void Backend::applyUpdate() {
@@ -1036,7 +1052,12 @@ void Backend::applyUpdate() {
     }
     const QString pidStr = QString::number(QCoreApplication::applicationPid());
     if (QProcess::startDetached(QStringLiteral("node"),
-                                {scriptPath, QStringLiteral("--apply"), QStringLiteral("--pid"), pidStr},
+                                {scriptPath,
+                                 QStringLiteral("--apply"),
+                                 QStringLiteral("--pid"),
+                                 pidStr,
+                                 QStringLiteral("--channel"),
+                                 m_betaUpdatesEnabled ? QStringLiteral("beta") : QStringLiteral("stable")},
                                 m_repoRoot)) {
         QCoreApplication::quit();
     } else {

@@ -423,6 +423,48 @@ ApplicationWindow {
                             }
                         }
                     }
+
+                    Row {
+                        height: 34
+                        spacing: 8
+
+                        Rectangle {
+                            width: 16
+                            height: 16
+                            radius: 4
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: backend.betaUpdatesEnabled ? "#059669" : "#0b0e14"
+                            border.width: 1
+                            border.color: backend.betaUpdatesEnabled ? "#10b981" : "#475569"
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: backend.betaUpdatesEnabled ? "✓" : ""
+                                color: "#ffffff"
+                                font.pixelSize: 11
+                                font.weight: Font.Bold
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: backend.betaUpdatesEnabled = !backend.betaUpdatesEnabled
+                            }
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Beta updates"
+                            color: backend.betaUpdatesEnabled ? "#6ee7b7" : "#94a3b8"
+                            font.pixelSize: 12
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: backend.betaUpdatesEnabled = !backend.betaUpdatesEnabled
+                            }
+                        }
+                    }
                 }
             }
         }
