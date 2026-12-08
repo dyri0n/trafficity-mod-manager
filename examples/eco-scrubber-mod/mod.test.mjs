@@ -21,7 +21,8 @@ test("eco-scrubber manifest and settings.toml schema are valid", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "mod.json"), "utf8"));
   assert.equal(manifest.id, "eco-scrubber");
   assert.equal(manifest.entry, "mod.js");
-  assert.equal(manifest.modloaderVersion, "1.4.4");
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "../../package.json"), "utf8"));
+  assert.equal(manifest.modloaderVersion, pkg.version.replace(/-.*$/, ""));
 
   const rawToml = fs.readFileSync(path.join(__dirname, "settings.toml"), "utf8");
   const schema = extractSettingsSchema(rawToml);

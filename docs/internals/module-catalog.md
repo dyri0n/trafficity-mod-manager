@@ -1,7 +1,7 @@
 # Trafficity Game Module Catalog
 
-> Auto-generated from `trafficity@1.0.0+77f3b25c56` (`dist/Router.76b8397e.js` + `dist/transit-city-game.c179de40.js`) via `npm run catalog-modules`.
-> Lists **775** non-vendor Trafficity game modules with their Parcel IDs and exported symbols so both humans and agents can locate any subsystem without reverse-engineering `app.asar` from scratch.
+> Auto-generated from `trafficity@1.0.0+69b06d11dd` (`dist/Router.c478bb1f.js` + `dist/transit-city-game.4020dc5c.js`) via `npm run catalog-modules`.
+> Lists **798** non-vendor Trafficity game modules with their Parcel IDs and exported symbols so both humans and agents can locate any subsystem without reverse-engineering `app.asar` from scratch.
 
 ## Buildings, Extrusions & Garages (88)
 
@@ -21,7 +21,7 @@
 | `2ICyP` | Router | 0.3 KB | `buildingFootprintIntersectsLockedTiles` |
 | `2TJe2` | Router | 2.0 KB | `BuildingHappinessFactorBubbles` |
 | `jnB0a` | Router | 1.2 KB | `buildingHasGetVisitedNeed` |
-| `7EBLK` | Router | 40.4 KB | `buildingPlacementResidentialDeps`, `undoLastPlayerAction`, `handleKeyDown`, `handleKeyUp`, `handleWindowBlur`, `handleMouseMove`, `handleMouseDown`, `handleClick` *(+5 more)* |
+| `7EBLK` | Router | 41.2 KB | `buildingPlacementResidentialDeps`, `undoLastPlayerAction`, `handleKeyDown`, `handleKeyUp`, `handleWindowBlur`, `handleMouseMove`, `handleMouseDown`, `handleClick` *(+5 more)* |
 | `7pCNV` | Router | 3.3 KB | `buildingReceivesGoodsResource`, `getFairGoodsDeliveryGapSecondsForBuilding`, `getTargetGoodsDeliveryGapSecondsForBuilding`, `getGoodsDeliveryGapWindowSize`, `seedGoodsDeliveryGapHistoryOnBuildingPlacement` |
 | `csV9W` | Router | 4.1 KB | `buildingSupportsActivityHistory`, `getBuildingActivityTypeLabel`, `computeActivityIntervalSatisfaction`, `clearBuildingActiveActivitiesForResident`, `beginTrackedActivitiesForJourney`, `completeInboundActivityOnArrival`, `getActiveActivityIntervalSeconds` |
 | `5Maft` | Router | 6.0 KB | `buildingTypeCanFaceJunction`, `collectJunctionIdsInFrontageRange`, `isPointAcrossRoadFromFrontage`, `junctionMouthIsAcrossRoadFromFrontage`, `buildingTypeIsParkingGarage`, `MAX_MERGED_PASSING_SPAN_POINTS`, `getJunctionsAcrossRoadFromFrontage`, `laneWindowOverlapsJunctionMouth` *(+4 more)* |
@@ -54,7 +54,7 @@
 | `7fuAh` | Router | 0.6 KB | `getCarParkingCapacityForBuildingDefinition`, `getAvailableIncomingVisitorCapacity` |
 | `iPOHp` | Router | 6.5 KB | `getDefaultBuildingPreviewShadowColor`, `prebakeAllBuildingPreviewIcons`, `BuildingPreview` |
 | `ammN7` | Router | 0.6 KB | `getDraftRoadBuildingObstacleIds` |
-| `d3foG` | Router | 9.6 KB | `getExistingBuildingsOverlappingFootprint`, `buildFootprintAtAnchor`, `findNearestBuildingPlacementAnchor`, `resolveFootprintAtAnchor`, `applyMouseReachToFootprintLookup`, `findNearestBuildingFootprint` |
+| `d3foG` | Router | 9.8 KB | `getExistingBuildingsOverlappingFootprint`, `buildFootprintAtAnchor`, `findNearestBuildingPlacementAnchor`, `resolveFootprintAtAnchor`, `applyMouseReachToFootprintLookup`, `findNearestBuildingFootprint` |
 | `5JbRC` | Router | 3.0 KB | `getHappinessOverlayLegendMeters`, `GENERIC_RESOURCE_ACCESS_OVERLAY_ICON_COLOR`, `getApplicableHappinessMeters`, `getHappinessValueForFactor`, `getLowestResourceAccessHappinessCurrent`, `getLowestHappinessFactorId`, `getOverallHappinessForBuilding` |
 | `bRLNG` | Router | 2.6 KB | `getMineMountainBoundaryStrokeColor`, `addBuildingExtrusion` |
 | `d1gNk` | Router | 23.3 KB | `getParkingGarageBuildingsWithStaleEntranceCrossables`, `getParkingGarageBuildingsWithWrappedPassingPaths`, `getParkingGarageBuildingsWithStaleJunctionMerge`, `snapshotJunctionMergedGarageGroups`, `getJunctionMergedGarageBuildingsWithChangedJunction`, `collectParkingGarageBuildingsToRedoForFrontageGlueSpans`, `rebuildParkingGarageCrossables` |
@@ -64,55 +64,58 @@
 | `8l5qC` | Router | 1.0 KB | `getSelectedResidentCarId`, `deselectPurgedResidentCar`, `clearBuildingWorldSelection`, `clearWorldSelection` |
 | `aigC5` | Router | 5.5 KB | `getTileUnlocksForPack`, `getStartingBonusTileUnlocks`, `updateCumulativeBuildingCount`, `shouldUseEarlyMetricPlaceholders`, `getMaxUnlockedSatisfactionWeightForSaveState`, `getSatisfactionFractionForSaveState`, `getSatisfactionRequiredForSaveState`, `getDevelopmentPackUnlockRequirementLabels` *(+4 more)* |
 | `5qjWv` | Router | 0.6 KB | `getTruckCapacityForBuildingDefinition`, `getIncomingTruckCapacityForBuildingDefinition`, `getAvailableIncomingTruckCapacity`, `tryReserveIncomingTruckCapacity` |
-| `1gskn` | Router | 1.6 KB | `GRID_TOO_NARROW_TOOLTIP`, `INTERSECTION_PLACEMENT_CLICK_JUNCTION_TOOLTIP`, `TRAFFIC_LIGHTS_IN_FRONT_OF_BUILDING_TOOLTIP`, `KEEP_CLEAR_HOVER_JUNCTION_TOOLTIP`, `roadPlacementBlockedReasonLabel`, `cannotConstructBlockedReasonLabel` |
+| `1gskn` | Router | 1.7 KB | `GRID_TOO_NARROW_TOOLTIP`, `INTERSECTION_PLACEMENT_CLICK_JUNCTION_TOOLTIP`, `TRAFFIC_LIGHTS_IN_FRONT_OF_BUILDING_TOOLTIP`, `KEEP_CLEAR_HOVER_JUNCTION_TOOLTIP`, `roadPlacementBlockedReasonLabel`, `cannotConstructBlockedReasonLabel` |
 | `8dolj` | Router | 1.1 KB | `HAPPINESS_BUBBLE_OUTLINE_COLOR`, `HAPPINESS_BUBBLE_OUTLINE_COLOR_HEX`, `setHappinessBubbleFillColor`, `BUILDING_SELECTION_HAPPINESS_FACTOR_OUTER_DIAMETER_PX`, `BUILDING_SELECTION_HAPPINESS_FACTOR_OUTLINE_WIDTH_PX`, `BUILDING_SELECTION_HAPPINESS_FACTOR_ICON_FIT_RATIO`, `BUILDING_SELECTION_HAPPINESS_FACTOR_RIM_DOT_DIAMETER_PX`, `HAPPINESS_FACE_EYE_RADIUS_PX` *(+8 more)* |
 | `dyZPp` | Router | 0.6 KB | `INCOMING_CAPACITY_IN_FLIGHT_MULTIPLIER`, `getVanCapacityForBuildingDefinition`, `getIncomingVanCapacityForBuildingDefinition`, `getAvailableIncomingVanCapacity`, `tryReserveIncomingVanCapacity` |
 | `10rb3` | Router | 0.1 KB | `isFootprintValid` |
 | `jwrek` | Router | 1.3 KB | `LaneExitCase`, `CLEANSWITCH_HISTORY_MAX`, `TARGET_HARD_LOCK_COUNT`, `TARGET_PATH_LENGTH`, `JUNCTION_EMERGE_THRESHOLD`, `POINTS_AHEAD_TO_CHECK`, `PARKING_SPEED_MULTIPLIER`, `MAXIMUM_POSSIBLE_CAR_MAX_SPEED` *(+4 more)* |
-| `23yKB` | Router | 5.6 KB | `LOCK_RADIUS`, `KEEP_CLEAR_EXIT_OFFSET_POINTS`, `HARD_LOCK_LEVEL`, `LOCK_NORM_DISTANCE`, `CLEANSWITCH_HARD_COLLISION_NORM_DISTANCE`, `HARD_LOCK_IGNORE_BEHIND_PARALLEL`, `JUNCTION_PROMOTE_HARD_COLLISION_LOCK_RADIUS_FACTOR`, `JUNCTION_PROMOTE_HARD_COLLISION_NORM_DISTANCE_FACTOR` *(+78 more)* |
-| `zDrFY` | Router | 1.1 KB | `mergeLaneOverlapRanges`, `getBuildingFootprintLaneTooCloseRanges`, `buildingFootprintTooCloseToExistingLanes` |
+| `23yKB` | Router | 6.4 KB | `LOCK_RADIUS`, `KEEP_CLEAR_EXIT_OFFSET_POINTS`, `HARD_LOCK_LEVEL`, `LOCK_NORM_DISTANCE`, `CLEANSWITCH_HARD_COLLISION_NORM_DISTANCE`, `HARD_LOCK_IGNORE_BEHIND_PARALLEL`, `JUNCTION_PROMOTE_HARD_COLLISION_LOCK_RADIUS_FACTOR`, `JUNCTION_PROMOTE_HARD_COLLISION_NORM_DISTANCE_FACTOR` *(+91 more)* |
+| `zDrFY` | Router | 1.5 KB | `mergeLaneOverlapRanges`, `getBuildingFootprintLaneTooCloseRanges`, `buildingFootprintTooCloseToExistingLanes` |
 | `hBiFw` | Router | 5.5 KB | `midpointMinMouthOverlapsBuilding`, `getMidpointMinMouthOverlappingBuildingIds`, `getDraftJunctionBuildingOverlapIds` |
 | `5x7Vi` | Router | 0.4 KB | `MINIMUM_POLLUTION_BY_OUTPUT`, `updatePollutionFromBuildings` |
-| `2R9yh` | Router | 24.2 KB | `orKeepClearHalves`, `smearKeepClearAcrossMembers`, `settleKeepClearOnLeader`, `snapshotGarageKeepClearByMemberId`, `applySnapshottedGarageKeepClear`, `getGarageGroupMembers`, `getJunctionGroupMembers`, `toggleKeepClearTarget` *(+5 more)* |
+| `2R9yh` | Router | 24.6 KB | `orKeepClearHalves`, `smearKeepClearAcrossMembers`, `settleKeepClearOnLeader`, `snapshotGarageKeepClearByMemberId`, `applySnapshottedGarageKeepClear`, `getGarageGroupMembers`, `getJunctionGroupMembers`, `toggleKeepClearTarget` *(+5 more)* |
 | `clegM` | Router | 2.8 KB | `packBuildingHappiness`, `unpackBuildingHappiness` |
-| `4Rbhd` | Router | 11.0 KB | `packLaneSections`, `unpackLaneSections`, `packJunctions`, `unpackJunctions`, `packIntersections`, `unpackIntersections`, `packParkingGarageCrossables`, `unpackParkingGarageCrossables` |
+| `4Rbhd` | Router | 11.9 KB | `packLaneSections`, `unpackLaneSections`, `packJunctions`, `unpackJunctions`, `packIntersections`, `unpackIntersections`, `packParkingGarageCrossables`, `unpackParkingGarageCrossables` |
 | `l0mH5` | Router | 3.3 KB | `PARALLEL_BUILDING_MAX_PARKING_SPACE_LOCATORS`, `PARALLEL_BUILDING_MAX_BUILDINGS`, `createParallelBuildingMetadataBuffers`, `ParallelBuildingMetadata` |
 | `803W5` | Router | 16.8 KB | `PARKING_SPACE_SETBACK`, `roadRunsLeftToRightAlongFront`, `getResolvedParkingGarageEntranceX`, `getResolvedParkingGarageExitX`, `getParkingSpacePosition`, `getExitParkingSpaceNodes`, `getParkingSpacePathAccessInfo`, `getParkingSpacePathAccessInfoForBuilding` *(+18 more)* |
 | `M01Xw` | Router | 0.3 KB | `PARKING_SPACES_PER_BUILDING`, `getParkingSpaceLocator`, `getBuildingIdFromParkingSpaceLocator`, `getParkingSpaceIndexFromParkingSpaceLocator` |
 | `9x3ke` | Router | 0.3 KB | `pickJourneyTypeForBuilding` |
 | `6whda` | Router | 7.7 KB | `placeBuildingAtFootprint`, `restoreBuildingsAtFootprints`, `placeBuildingsFromFootprints` |
 | `eqevD` | Router | 1.0 KB | `POLLUTION_RADIUS_DASH_LENGTH`, `POLLUTION_RADIUS_GAP_LENGTH`, `createPollutionRadiusPreviewGraphics`, `setBuildingPollutionRadiusSelectionGraphic` |
-| `kNkm4` | Router | 4.1 KB | `RECTANGLE_DELETE_ELEVATION_FILTERS`, `RECTANGLE_DELETE_SUPPLEMENTAL_CANDIDATE_PADDING`, `expandRectByMargin`, `buildingTargetIsOnDeletedSection`, `shouldSupplementallyHighlightBuildingForRectangleDelete`, `getRectangleDeleteSectionRanges` |
+| `kNkm4` | Router | 7.1 KB | `RECTANGLE_DELETE_ELEVATION_FILTERS`, `RECTANGLE_DELETE_SUPPLEMENTAL_CANDIDATE_PADDING`, `expandRectByMargin`, `buildingTargetIsOnDeletedSection`, `shouldSupplementallyHighlightBuildingForRectangleDelete`, `getLaneDeleteSectionRanges`, `getRectangleDeleteSectionRanges` |
 | `b0bR2` | Router | 2.7 KB | `releaseIncomingReservation`, `holdIncomingVisitorReservation`, `tryReserveIncomingGoodsSlot`, `deriveLegacyIncomingReservationBuildingId`, `rebuildIncomingCountsFromCars`, `findIncomingReservationMismatches` |
 | `9M4sb` | Router | 4.1 KB | `REST_AT_HOME_MIN_SECONDS`, `REST_AT_HOME_MAX_SECONDS`, `INITIAL_REST_STAGGER_SECONDS`, `INITIAL_REST_AT_PARKING_SPACE_EARLY_MIN_SECONDS`, `INITIAL_REST_AT_PARKING_SPACE_EARLY_MAX_SECONDS`, `INITIAL_REST_AT_PARKING_SPACE_LATE_MIN_SECONDS`, `INITIAL_REST_AT_PARKING_SPACE_LATE_MAX_SECONDS`, `INITIAL_REST_AT_PARKING_SPACE_EARLY_PROBABILITY` *(+57 more)* |
-| `81GOf` | Router | 0.8 KB | `ROUNDABOUT_SIZES`, `ROUNDABOUT_RADIUS_BY_SIZE`, `getRoundaboutRadius`, `ROUNDABOUT_SNAP_RANGE`, `ROUNDABOUT_STRAIGHT_LINE_PADDING`, `ROUNDABOUT_PADDING`, `ROUNDABOUT_NEARBY_ELEVATION_COLLISION_THRESHOLD`, `PLACE_ROUNDABOUT_OVERLAPS_BUILDING_TOOLTIP` *(+3 more)* |
+| `81GOf` | Router | 0.7 KB | `ROUNDABOUT_SIZES`, `ROUNDABOUT_RADIUS_BY_SIZE`, `getRoundaboutRadius`, `ROUNDABOUT_SNAP_RANGE`, `ROUNDABOUT_STRAIGHT_LINE_PADDING`, `ROUNDABOUT_PADDING`, `ROUNDABOUT_NEARBY_ELEVATION_COLLISION_THRESHOLD`, `PLACE_ROUNDABOUT_OVERLAPS_BUILDING_TOOLTIP` *(+2 more)* |
 | `cTLaq` | Router | 18.2 KB | `routingReachableLaneSpanTreePool`, `releaseAllRoutingSpanPoolObjects`, `releaseReachableLaneSpanTreesFromRoute`, `getNodeId`, `getCarRouteNodeNeighbours`, `buildingMatchesNearbyDestinationKind`, `buildingIsAcrossMapDestinationCandidate`, `findNearestNearbyDestinationsWithRoutes` *(+2 more)* |
 | `dD8nW` | Boot | 0.8 KB | `SELECTED_ACCENT_COLOR_HEX_LIGHT`, `SELECTED_ACCENT_COLOR_HEX_DARK`, `DARK_MODE_BUILDING_DARKEN`, `DARK_MODE_OUTLINE_SHADE_MULTIPLIER`, `getIsDarkMode`, `getSelectedAccentColorHex`, `onIsDarkModeChange`, `setIsDarkMode` *(+3 more)* |
 | `fxu6p` | Router | 0.5 KB | `selectVehicleAtBuilding`, `selectResidentCar` |
 | `lBkRQ` | Router | 1.2 KB | `t`, `getLocalisationLanguage`, `subscribeLocalisationLanguage`, `buildingDisplayName`, `roadDisplayName`, `resourceDisplayName`, `terrainDisplayName`, `terrainDisplayNameForForbiddenResidential` *(+7 more)* |
 | `2D2V6` | Router | 0.3 KB | `toWorkerBuilding`, `toWorkerBuildings` |
-| `duUfw` | Router | 7.6 KB | `UNDO_ENABLED`, `getUndoHistory`, `clearUndoHistory`, `resolveRenamedId`, `runRecordedPlayerAction`, `recordBuildingsPlacedForUndo`, `recordBuildingsDeletedForUndo`, `coordsEqual` *(+2 more)* |
+| `duUfw` | Router | 7.9 KB | `UNDO_ENABLED`, `getUndoHistory`, `clearUndoHistory`, `resolveRenamedId`, `runRecordedPlayerAction`, `recordBuildingsPlacedForUndo`, `recordBuildingsDeletedForUndo`, `coordsEqual` *(+2 more)* |
 | `aZtm6` | Router | 4.0 KB | `updateBuildingHappinessValues` |
 | `Ql8Cr` | Router | 2.8 KB | `updateBuildingJunctionMouthWaitPoints`, `refreshJunctionMouthWaitPointsAfterConstruction`, `frontageMayOverlapJunctions`, `buildingTypeCanFaceJunction`, `collectJunctionIdsInFrontageRange`, `isPointAcrossRoadFromFrontage` |
 | `kvRvT` | Router | 2.7 KB | `useBuildingToolbarPlacementUi` |
 
-## Roads, Lanes, Junctions & Snapping (136)
+## Roads, Lanes, Junctions & Snapping (158)
 
 | Parcel ID | Bundle | Size | Exported Symbols |
 | :--- | :--- | ---: | :--- |
 | `cP57K` | Router | 0.9 KB | `actionExceedsSmallRoundaboutEntryLanes` |
 | `hmoet` | Router | 1.2 KB | `addGlueToRoadLanes` |
+| `9iowL` | Router | 1.2 KB | `applyRoundaboutStep`, `reconcileStagedRoundabouts`, `roundaboutsDiffer` |
 | `aebgq` | Router | 1.2 KB | `applyStepsToLaneSections`, `remapLocatorThroughApproachSplits` |
 | `6arkd` | Router | 0.4 KB | `applyWorldDictDelta`, `replyWithWorldSyncSnapshot` |
-| `5sqN2` | Router | 1.7 KB | `assignCrossableLockIndices` |
+| `5sqN2` | Router | 1.9 KB | `assignCrossableLockIndices` |
 | `3Pl2k` | Router | 1.9 KB | `assignDefaultIntersectionTargets` |
 | `1CClr` | Router | 0.5 KB | `buildCrossingCrossablePath` |
-| `AD9ap` | Router | 4.5 KB | `buildRoadDeletion`, `deleteRoadsForSectionRanges` |
+| `AD9ap` | Router | 5.4 KB | `buildRoadDeletion`, `deleteRoadsForSectionRanges` |
 | `63FPr` | Router | 2.7 KB | `buildRoadPlacementAngleSvg` |
+| `8hD7M` | Router | 17.9 KB | `buildRoundaboutCarNetwork` |
 | `eVmnQ` | Router | 3.9 KB | `buildRoundaboutDeletionSteps` |
+| `iGFnR` | Router | 4.2 KB | `CarRenderSnapshot`, `startCarStutterProbe`, `isCarStutterProbeActive`, `recordCarDisplayedPosition`, `onCarsDisplayedForTick`, `onCarTickComplete` |
 | `lv7Cl` | Router | 1.9 KB | `CELL_SIZE`, `LaneSectionCellTracker` |
 | `5KDRv` | Router | 1.1 KB | `clearAllowedLaneEndsViz`, `replaceAllowedLaneEndsViz` |
-| `6l6Hv` | Router | 33.2 KB | `clearDraftPreviewLayersAfterConfirm`, `confirmDraftRoadConstruction`, `confirmDraftConstruction`, `confirmDraftGridConstruction`, `ConstructionGraphicsError` |
+| `6l6Hv` | Router | 33.9 KB | `clearDraftPreviewLayersAfterConfirm`, `confirmDraftRoadConstruction`, `confirmDraftConstruction`, `confirmDraftGridConstruction`, `ConstructionGraphicsError`, `setRoundaboutNetworkSync` |
 | `ckIru` | Router | 0.6 KB | `clearRoundaboutDraftPreviewCache`, `getRoundaboutDraftPreviewCacheIfMouseUnchanged`, `getReusableRoundaboutDraftPreviewCache`, `setRoundaboutDraftPreviewCache` |
 | `jr3rt` | Router | 8.3 KB | `collectKeepClearMemberships`, `getPathPointKeepClearMatchVia`, `collectKeepClearPathMembershipMatchDebug`, `findVisualKeepClearExitCandidate`, `classifyKeepClearExitOptions`, `keepClearExitOptionsAreClear`, `resolveKeepClearExitPoseWithDebug`, `pathMayTouchKeepClearMemberships` *(+3 more)* |
 | `cudHh` | Router | 1.5 KB | `collectNearbyRoadNetworkForDebug` |
@@ -132,23 +135,29 @@
 | `admPE` | Router | 9.6 KB | `createRoadFromAngledEndOutToIntersectionCenter`, `createRoadAttachingIntersectionCenters` |
 | `8j00L` | Router | 11.0 KB | `createRoadFromAngledEndOutToMidpoint`, `createRoadFromMidpointToAngledEndIn`, `createRoadFromMidpointToGluedPoint` |
 | `1Qwza` | Router | 2.7 KB | `createRoadFromMidpointToMidpoint` |
+| `lBT7r` | Router | 4.7 KB | `createSpiralRoundaboutSurfaceParts` |
 | `feeGc` | Router | 1.8 KB | `createStraightRoad` |
 | `lHAVa` | Router | 0.6 KB | `CROSSABLE_BID_YIELD_BACKOFF_FRAMES`, `CROSSABLE_BID_DISCOUNT_STATIONARY_SPEED_THRESHOLD`, `getCrossableBidDiscountRate`, `getEffectiveCrossableBidValue` |
 | `hh89e` | Router | 2.4 KB | `CrossableLockState`, `setCrossableLockTransitionHistoryEnabled`, `CrossableLockSet` |
 | `1Gexj` | Router | 0.6 KB | `CurvyRoadSvg` |
-| `cbJhu` | Router | 25.1 KB | `destroyAndClear`, `clearDraftPreviewGraphics`, `updateDraftLanePreview` |
+| `cbJhu` | Router | 25.2 KB | `destroyAndClear`, `clearDraftPreviewGraphics`, `updateDraftLanePreview` |
+| `j3khD` | Router | 8.4 KB | `DRAFT_ROUNDABOUT_ID`, `roundaboutSpec`, `getRoundaboutGeometry`, `roundaboutOuterRadius`, `islandRadiusForSize`, `roundaboutRingExtent`, `fitRoundaboutIsland`, `mouthAxis` *(+12 more)* |
 | `aIdtw` | Router | 1.9 KB | `draftChopExhaustsTrafficLightArm` |
 | `8d2nv` | Router | 0.6 KB | `draftCreatesCollapsedJunction` |
 | `lJzle` | Router | 2.7 KB | `draftJunctionsOverlapAdjacentOnSameLane`, `getMinMouthTargetLocatorsOnJoinLane`, `outwardJoinLaneDirection`, `getMidpointMinMouthTargetLocators`, `midpointMinMouthOverlapsAdjacentJunction` |
+| `lLlA3` | Router | 0.6 KB | `draftLinksToContinuingLaneEnd` |
 | `djsYe` | Router | 0.6 KB | `draftRoadIntersectsLockedTiles` |
 | `fKw6i` | Router | 0.6 KB | `draftRoadIntersectsTerrainObstacles` |
 | `3K72N` | Router | 0.6 KB | `draftRoadOverlapsItself` |
+| `4H5EI` | Router | 0.6 KB | `drawnLaneSections` |
 | `2HJSd` | Router | 2.7 KB | `ELEVATION_MARKER_SIZE_PX`, `ELEVATION_MARKER_FONT_SIZE_PX`, `ELEVATION_MARKER_BORDER_ALPHA`, `ELEVATION_ASPHALT_OVERLAY_ALPHA`, `ELEVATION_RAMP_OVERLAY_ALPHA`, `getElevationMarkerBorderPackedColor`, `getElevationMarkerFillPackedColor`, `getElevationMarkerTextPackedColor` *(+8 more)* |
 | `5XvYs` | Router | 5.3 KB | `ensureLaneSectionContinuityAndGluingBidirectionality`, `dedupeLaneSectionJunctionIdLists`, `updateJunctionsOnLeftAndRight`, `updateAllLaneConnections` |
-| `busP5` | Router | 4.2 KB | `evaluateDraftRoadPlacement` |
+| `jPlMh` | Router | 5.7 KB | `ensureRoundaboutNetworks` |
+| `busP5` | Router | 4.6 KB | `evaluateDraftRoadPlacement` |
+| `eYnc0` | Router | 4.1 KB | `explainRoundaboutMouthForDebug` |
 | `liTNI` | Router | 9.8 KB | `fastPlanJourney`, `fastPlanJourneyFromStartLocators`, `addAllowedLanesToFastPlanJourneyResult`, `toPlanJourneyResult` |
 | `fL0UD` | Router | 1.3 KB | `findContinuousLanePath`, `getContinuousLanePathPointCount`, `findShorterContinuousLanePath` |
-| `tC982` | Router | 1.6 KB | `fingerprintLaneCreationPoint`, `clearRoadDraftPreviewCache`, `getRoadDraftPreviewCacheIfMouseUnchanged`, `getReusableRoadDraftPreviewCache`, `setRoadDraftPreviewCache` |
+| `tC982` | Router | 1.8 KB | `fingerprintLaneCreationPoint`, `clearRoadDraftPreviewCache`, `getRoadDraftPreviewCacheIfMouseUnchanged`, `getReusableRoadDraftPreviewCache`, `setRoadDraftPreviewCache` |
 | `aTt9r` | Router | 4.2 KB | `fingerprintValue`, `fingerprintLaneSection` |
 | `7eFwo` | Router | 2.7 KB | `formatReachableLaneSpanTreeAsText`, `ReachableLaneSpanTreePool` |
 | `kUv67` | Router | 1.9 KB | `FreePoolIndexHeap`, `ReachableLaneSpanPool` |
@@ -156,14 +165,15 @@
 | `gzoNO` | Router | 0.4 KB | `generatePathBetweenLanePoints` |
 | `cC9cU` | Router | 2.7 KB | `generateSourceLaneColorMap`, `addIntersectionLaneConnection`, `createIntersectionConnectionCurvePointsWithConnectDirectedPoints`, `createIntersectionConnectionCurvePointsWithArcToAbsolute`, `removeIntersectionLaneConnection`, `removeAllTargetLanesForSourceLane` |
 | `bYzTJ` | Router | 3.1 KB | `getAbsoluteToMidpointApproachAngleDegrees`, `getMidpointToMidpointApproachAngleDegrees`, `getDraftConstructionAngleDegrees`, `getDraftConstructionAngleRad`, `getDraftConstructionAngleTooltipDegrees` |
-| `ifbtT` | Router | 1.6 KB | `getAffectedJunctionIdsForDeletionRange` |
+| `ifbtT` | Router | 2.2 KB | `getAffectedJunctionIdsForDeletionRange` |
 | `lll1a` | Router | 6.9 KB | `getAllowedSubsection`, `getAllowedSubsectionForMovement`, `getAllowedSubsectionForLaneSwitch`, `getLaneSwitchHorizonForCarAt`, `findAllowedForLaneSwitchWithinHorizon`, `getLaneSwitchAllowedRemainingWithinHorizon`, `getAllowedLaneSubsectionsToReachNode` |
+| `2K2g6` | Router | 1.2 KB | `getCachedSpiralRoundaboutGeometry`, `seedCachedSpiralRoundaboutGeometry` |
 | `dmqy8` | Router | 0.8 KB | `getCrossableIdsWithChangedLockLayout` |
-| `8GfQx` | Router | 19.3 KB | `getCurrentSaveName`, `getSessionLoadedAt`, `getSavedSinceLoad`, `setCurrentSaveName`, `setActiveGameStateForSaving`, `setAutosaveRequestHandler`, `shouldHoldErasedStationaryCars`, `onErasedStationaryCarHeld` *(+13 more)* |
+| `8GfQx` | Router | 20.0 KB | `getCurrentSaveName`, `getSessionLoadedAt`, `getSavedSinceLoad`, `setCurrentSaveName`, `setActiveGameStateForSaving`, `setAutosaveRequestHandler`, `shouldHoldErasedStationaryCars`, `onErasedStationaryCarHeld` *(+13 more)* |
 | `hzA1T` | Router | 1.6 KB | `getEmergeFromLocationLeftTurnLanePoint`, `getEmergeFromLocationRightTurnLanePoint`, `getEnterJunctionTurnOptions` |
 | `31PfE` | Router | 3.1 KB | `getGluedLaneSpan`, `isWidthChangeBoundaryEndpoint` |
 | `dQYd5` | Router | 0.7 KB | `getGluedSpanKey`, `buildRoadEndFromOpenLocator` |
-| `aYVZj` | Router | 31.9 KB | `getIntersectionCenterFromRoadEnds`, `LaneCreationPointAllowedStatus`, `getSideGluedToLocatorOn`, `getLaneCreationPointCandidates`, `getLastSecondLaneCreationPointSelectionDebug`, `getNearestLaneCreationPoint` |
+| `aYVZj` | Router | 32.3 KB | `getIntersectionCenterFromRoadEnds`, `LaneCreationPointAllowedStatus`, `getSideGluedToLocatorOn`, `getLaneCreationPointCandidates`, `getLastSecondLaneCreationPointSelectionDebug`, `getNearestLaneCreationPoint` |
 | `2fsKO` | Router | 1.8 KB | `getIntersectionDeletionPlansForDeletionRange`, `getRoadEndsForIntersectionDeletionHighlight` |
 | `1V65Q` | Router | 1.0 KB | `getIntersectionShapeSVGPolygon` |
 | `jcMbY` | Router | 2.1 KB | `getJunctionIdsOrphanedByDraftChop` |
@@ -171,6 +181,7 @@
 | `gm1Xv` | Router | 19.4 KB | `getLaneGraphicsLayerGroupForJunctionIntersectionGraphics`, `getMinElevationForJunctionLaneEnds`, `getIntersectionShape`, `getMinElevationForIntersectionRoadEnds`, `addTrafficFlowOverlayIntersectionAndJunctionGraphics`, `GIVE_WAY_LINE_PATH_WIDTH`, `createDashedGiveWayLineGraphics`, `updateCrossablePathVisualization` *(+6 more)* |
 | `3mIu6` | Router | 1.0 KB | `getLanePointChunks`, `minDistSqBoxBox`, `maxDistSqBoxBox`, `minDistSqPointBox` |
 | `wuuZ1` | Router | 3.9 KB | `getLaneSectionFromPatch`, `collectLaneSectionLinkTargets`, `createLaneSectionsPatchView`, `applySplitInstructionToPatch`, `clearDanglingContinuityOnPatch` |
+| `9rszH` | Router | 3.8 KB | `getLatestDraftRoundaboutWidening`, `getDraftRoundaboutProblem`, `explainDraftRoundaboutProblem` |
 | `3iXhX` | Router | 0.9 KB | `getLeftGluedLanePoint`, `getRightGluedLanePoint`, `getOppositeDirectionGluedLanePoint`, `getLeftOppositeDirectionGluedLanePoint`, `getRightOppositeDirectionGluedLanePoint` |
 | `iyt7w` | Router | 12.3 KB | `getLengthToChopOffForIntersectionUpdate`, `getLengthToChopOffForIntersectionWithNewApproach` |
 | `jCSUw` | Router | 11.9 KB | `getMinReachablePointIndexForLaneSection`, `invalidateNodeExpansionCache`, `getCachedNodeExpansion`, `getCachedLaneTravelTokensFromStart` |
@@ -181,7 +192,7 @@
 | `lfPn9` | Router | 3.3 KB | `getOverlappingJunctionsFromPoint`, `getJunctionFrontContinuousPath`, `junctionFrontPathsShareContinuousLanePoints`, `getOverlappingJunctionsFromJunction` |
 | `94d9b` | Router | 5.0 KB | `getPathComponentsForCurvyRoadPlacement`, `createArcToAbsolute` |
 | `8lnVn` | Router | 8.0 KB | `getPlaceRoundaboutResultForSize`, `evaluatePlaceRoundaboutDraftPlacement`, `getPlaceRoundaboutDraftCost` |
-| `h0N8S` | Router | 6.6 KB | `getRoadConstructionAction` |
+| `h0N8S` | Router | 6.7 KB | `getRoadConstructionAction` |
 | `hkRbw` | Router | 0.7 KB | `getRoadConstructionActionWithPlacement` |
 | `bL4TX` | Router | 2.4 KB | `getRoadMidpointAndContinuationLanesAtStartPoint`, `getRoadMidpointAndContinuationLanesAtEndPoint` |
 | `9F4Ss` | Router | 1.9 KB | `getSnappedRoundaboutCenter` |
@@ -192,49 +203,60 @@
 | `5Zygf` | Router | 11.4 KB | `isChainOpenTipLocator`, `isTraditionalOpenTipLocator`, `getOpenTipRoadEndLocators`, `calculateDirectionAndNormalFromAngle`, `getLaneCreationPointGluedToLaneOnLeft`, `WORLD_AXIS_SNAP_ANGLES_RAD`, `buildAbsoluteRoadEndHeadingSnapAnglesRad`, `filterAbsoluteHeadingsForSkipContinueStraight` *(+10 more)* |
 | `kSknl` | Router | 8.2 KB | `isErrorReportingActive`, `setErrorReportSnapshotProvider`, `setGraphicsDiagnostics`, `clearGraphicsDiagnostics`, `configureErrorReporting`, `reportCaughtError`, `reportWebglContextLost`, `reportErasedStationaryCars` *(+6 more)* |
 | `ikkbH` | Router | 0.5 KB | `isLaneCreationPointLive` |
+| `i0UKB` | Router | 0.5 KB | `isLocatorOnRoundaboutMouth` |
 | `dMMfs` | Router | 0.4 KB | `isRampTooShort`, `constructionActionHasTooShortRamp` |
-| `eCHKk` | Router | 1.7 KB | `isRoadCreationPointDifferent` |
+| `eCHKk` | Router | 2.0 KB | `isRoadCreationPointDifferent` |
 | `j6EQI` | Router | 1.4 KB | `isSingleLaneRoadPlacementActive`, `updateRoadPlacementMergePreview` |
 | `d1yR4` | Router | 3.3 KB | `LANE_POINT_HEAP_SIZE`, `LANE_SECTION_INDEX_SIZE`, `createParallelLanePointMetadataBuffers`, `ParallelLanePointMetadata` |
-| `bTgKI` | Router | 7.0 KB | `LANE_POINT_SPACING`, `LANE_WIDTH`, `GIVE_WAY_SETBACK`, `TRAFFIC_LIGHT_CIRCLE_OFFSET`, `SIDEWALK_WIDTH`, `HIGH_LEVEL_MAP_LANE_WIDTH`, `HIGH_LEVEL_MAP_SIDEWALK_WIDTH`, `CANT_CREATE_JUNCTION_WHY` *(+27 more)* |
+| `bTgKI` | Router | 7.3 KB | `LANE_POINT_SPACING`, `LANE_WIDTH`, `GIVE_WAY_SETBACK`, `TRAFFIC_LIGHT_CIRCLE_OFFSET`, `SIDEWALK_WIDTH`, `HIGH_LEVEL_MAP_LANE_WIDTH`, `HIGH_LEVEL_MAP_SIDEWALK_WIDTH`, `CANT_CREATE_JUNCTION_WHY` *(+29 more)* |
 | `a6ieJ` | Router | 4.1 KB | `LanePoints`, `reviveLaneSectionPoints`, `withPackedLanePoints` |
 | `5XnkY` | Router | 12.3 KB | `laneSectionsListToById`, `prepareMidpointChordJunctionDraftsAndModifiedSteps`, `createJunctionsAtEnds`, `createJunctionAtEndOfRoad`, `createJunctionAtStartOfRoad`, `resolveJunctionAtOneEnd`, `resolveJunctionAtEnds` |
 | `7gBjF` | Router | 0.1 KB | `LaneSwitchDecision` |
-| `jsbOX` | Router | 1.9 KB | `logLaneCreationDebugDump` |
+| `jsbOX` | Router | 2.2 KB | `logLaneCreationDebugDump` |
 | `d6t2p` | Router | 0.4 KB | `materializeAllowedLaneSubsectionsOnRoute` |
 | `ah0JP` | Router | 13.3 KB | `MAX_CHOP`, `takeLastRejection`, `wrapAngle`, `mapIndex`, `near`, `getThroughChain`, `getChainSectionAt`, `orderRoadEnd` *(+5 more)* |
 | `6ztRR` | Router | 5.2 KB | `MAX_LANE_SECTIONS_FOR_TOKENS`, `MAX_LANE_TOKEN_BUCKETS`, `MAX_JUNCTIONS_FOR_TOKENS`, `MAX_INTERSECTIONS_FOR_TOKENS`, `MAX_ROAD_ENDS_FOR_TOKENS`, `LANE_TOKEN_POINT_INTERVAL`, `JUNCTION_VARIANT_IL`, `JUNCTION_VARIANT_IR` *(+17 more)* |
-| `CRTJF` | Router | 32.5 KB | `maxLanePointElevation`, `minLanePointElevation`, `LaneGraphicsLayerGroup`, `MERGE_SEGMENT_LENGTH`, `LANE_DIVIDER_LINE_WIDTH`, `ASPHALT_AND_SIDEWALK_DRAW_INSET_PIXELS`, `ASPHALT_COLOR`, `ASPHALT_COLOR_HEX` *(+39 more)* |
-| `j5TIF` | Router | 1.6 KB | `MIN_SPEED_LEVEL_2_LOCK_COUNT`, `MAX_SPEED_LEVEL_2_LOCK_COUNT`, `SKIP_GET_IN_LANE_SLOWDOWN_SECONDS`, `updateSpeedFromLevel2LockCount` |
+| `gzrFO` | Router | 4.7 KB | `MAX_SNAPPED_END_TIP_TRIM_POINTS`, `getSnappedEndTipTrimChainPoints`, `remapMidpointThroughTipTrimSteps`, `tryCreateWithSnappedEndTipTrim` |
+| `CRTJF` | Router | 32.7 KB | `maxLanePointElevation`, `minLanePointElevation`, `LaneGraphicsLayerGroup`, `MERGE_SEGMENT_LENGTH`, `LANE_DIVIDER_LINE_WIDTH`, `ASPHALT_AND_SIDEWALK_DRAW_INSET_PIXELS`, `ASPHALT_COLOR`, `ASPHALT_COLOR_HEX` *(+39 more)* |
+| `fa9ZT` | Router | 15.4 KB | `MIN_CONNECTOR_RUN`, `CUT_RADIUS_STEP`, `MAX_CUT_ATTEMPTS`, `collectDeletion`, `buildConnector`, `connectorsClash`, `getSpiralRoundaboutPlacement`, `spiralRoundaboutClashesWithRoads` *(+2 more)* |
+| `j5TIF` | Router | 2.2 KB | `MIN_SPEED_LEVEL_2_LOCK_COUNT`, `MAX_SPEED_LEVEL_2_LOCK_COUNT`, `PHASE1_TARGET_RATIO_CAR`, `PHASE1_TIME_SECONDS_CAR`, `PHASE1_TARGET_RATIO_VAN`, `PHASE1_TIME_SECONDS_VAN`, `PHASE1_TARGET_RATIO_TRUCK`, `PHASE1_TIME_SECONDS_TRUCK` *(+2 more)* |
 | `8w78C` | Router | 3.1 KB | `MINIMUM_TURNING_APPROACH_ANGLE`, `createRoadFromAbsoluteToMidpoint`, `createRoadFromMidpointToAbsolute` |
 | `lkDTB` | Router | 1.1 KB | `packLanePoints`, `unpackLanePoints` |
 | `h1hAQ` | Router | 19.1 KB | `PARALLEL_CROSSABLE_MAX_CROSSABLES`, `PARALLEL_CROSSABLE_MAX_TOTAL_LOCK_SLOTS`, `PARALLEL_CROSSABLE_BID_HEAP_CAPACITY`, `createParallelCrossableLockMetadataBuffers`, `ParallelCrossableLockMetadata` |
 | `5TAGW` | Router | 14.1 KB | `PARALLEL_INTERSECTION_MAX_INTERSECTIONS`, `PARALLEL_INTERSECTION_LINKED_LIST_CAPACITY`, `createParallelIntersectionMetadataBuffers`, `ParallelIntersectionMetadata` |
+| `3cout` | Router | 13.6 KB | `planForRoad`, `resolveRoundaboutStartAttachment`, `roundaboutStartFingerprint`, `isRoundaboutAttachmentPoint`, `getRoundaboutAttachmentPointUnderCursor`, `createRoadAttachingRoundabout` |
+| `9Y361` | Router | 1.6 KB | `planLanePreciseDeletion` |
 | `3KOJY` | Router | 1.9 KB | `PROTECTED_TURN_CLEARANCE`, `PROTECTED_TURN_MAX_EXTRA_CHOP_POINTS`, `isProtectedTurnChopDisabled`, `noteProtectedTurnChopApplied`, `resetProtectedTurnChopApplied`, `wasProtectedTurnChopApplied`, `withProtectedTurnChopDisabled`, `getProtectedTurnForRoadEnd` *(+2 more)* |
 | `aFL2A` | Router | 1.3 KB | `publishLaneTokenCongestion` |
 | `2JzdD` | Router | 4.0 KB | `reassignJunctionGroupAfterMemberRemoval`, `removeJunctionsWithMissingLanePoints`, `repairJunctionGroups`, `rebuildJunctionsWithWrappedPassingPaths` |
+| `1Pv9c` | Router | 5.5 KB | `RECTANGLE_DELETE_OVERLAY_COLOR`, `RECTANGLE_DELETE_OVERLAY_ALPHA`, `getAreaDeleteJunctionOptions`, `finalizeDeletionAreaHighlight`, `applyDeletionAreaHighlight`, `clearDeletionAreaHighlight`, `resetAreaDeleteInteraction` |
+| `5ZcMV` | Router | 5.4 KB | `refitMouthRadii`, `buildRoundaboutRefit` |
 | `9AxAU` | Router | 1.9 KB | `registerRoadDebugConsoleCommands` |
+| `hC3Yz` | Router | 4.7 KB | `relockRoundaboutZones`, `updateIntersectionConnectionPaths`, `removeLaneSectionIdFromAllIntersections` |
 | `gwcpd` | Router | 0.6 KB | `remapCrossablePathSet` |
-| `gzrFO` | Router | 3.5 KB | `remapMidpointThroughTipTrimSteps`, `tryCreateWithSnappedEndTipTrim` |
 | `edpNt` | Router | 1.6 KB | `ROAD_PLACEMENT_DISALLOWED_COLOR`, `clearRoadPlacementOverlapHighlights`, `renderExistingLaneOverlapHighlights`, `renderRoadPlacementOverlapHighlights` |
 | `loUBv` | Router | 2.7 KB | `ROAD_TOOLBAR_GRAPHIC_ROTATION_DEGREES`, `prebakeAllRoadButtonIcons`, `RoadButtonGraphic` |
-| `9GSC6` | Router | 43.4 KB | `RoadsToolbar` |
-| `idH0H` | Router | 11.2 KB | `setJourneyTokenMetadata`, `setJourneyTokenAdjacency`, `getJourneyTokenSeconds`, `sumLaneTravelCostBetweenLocators`, `collectLaneTravelTokensBetweenLocators`, `getJourneyTokensForTransition`, `getJourneyTransitionCostSeconds`, `NO_TOKEN_ID` *(+4 more)* |
-| `I3A06` | Router | 2.4 KB | `SHORT_GLUE_STREAK_WARNING_TOOLTIP_TEXT`, `isNearShortGlueStreakWarning`, `updateShortGlueStreakWarnings` |
+| `9GSC6` | Router | 44.5 KB | `RoadsToolbar` |
+| `dOmrx` | Router | 6.4 KB | `ROUNDABOUT_MAP_GRAPHICS_LABEL`, `getRoundaboutIslandColor`, `syncRoundaboutGraphics`, `setRoundaboutsHiddenForPreview`, `clearRoundaboutGraphics`, `setRoundaboutDeleteHighlight` |
+| `idH0H` | Router | 11.0 KB | `setJourneyTokenMetadata`, `setJourneyTokenAdjacency`, `getJourneyTokenSeconds`, `sumLaneTravelCostBetweenLocators`, `collectLaneTravelTokensBetweenLocators`, `getJourneyTokensForTransition`, `getJourneyTransitionCostSeconds`, `NO_TOKEN_ID` *(+4 more)* |
+| `I3A06` | Router | 2.5 KB | `SHORT_GLUE_STREAK_WARNING_TOOLTIP_TEXT`, `isNearShortGlueStreakWarning`, `updateShortGlueStreakWarnings` |
 | `dcoVe` | Router | 0.5 KB | `shouldLaneShowAmber`, `canSourceLaneProceedThroughIntersection` |
 | `881G1` | Router | 3.2 KB | `smoothstepElevation`, `generatePointsAlongPath`, `generateRoadLaneSectionsAlongPath` |
 | `dyInH` | Router | 1.3 KB | `snapAbsolutePointFromMidpointForRoadPlacement` |
+| `bmPnh` | Router | 25.6 KB | `SPIRAL_ROUNDABOUT_ISLAND_RADIUS`, `SPIRAL_ROUNDABOUT_MAX_ISLAND_RADIUS`, `SPIRAL_ROUNDABOUT_ISLAND_RADIUS_STEP`, `SPIRAL_ROUNDABOUT_MAX_LANES`, `spiralRoundaboutSizeForLaneCount`, `buildSpiralRoundaboutGeometry`, `entry`, `exit` |
+| `kYLtD` | Router | 9.2 KB | `SPIRAL_ROUNDABOUT_TOOL_ENABLED`, `SPIRAL_ROUNDABOUT_LANE_COUNTS`, `clearSpiralRoundaboutPreviewIfInactive`, `updateRoundaboutAttachPreview`, `updateSpiralRoundaboutPlacementPreview`, `confirmSpiralRoundaboutPlacement` |
 | `f0F8e` | Router | 2.8 KB | `splitRoad` |
 | `fLAPr` | Router | 0.4 KB | `StraightRoadSvg` |
 | `9A0dx` | Router | 0.4 KB | `tickLaneSwitchPressure` |
-| `b1BxF` | Router | 3.9 KB | `TRAFFIC_FLOW_OVERLAY_TARGET_ZOOM`, `clearTrafficFlowOverlayGraphics`, `rebuildTrafficFlowOverlayGraphics`, `syncTrafficFlowOverlayRoadColors`, `stepTrafficFlowOverlayZoomAnimation` |
+| `6182t` | Router | 2.4 KB | `toggleRoundaboutZoneViz`, `refreshRoundaboutZoneVizIfEnabled` |
+| `b1BxF` | Router | 4.1 KB | `TRAFFIC_FLOW_OVERLAY_TARGET_ZOOM`, `clearTrafficFlowOverlayGraphics`, `rebuildTrafficFlowOverlayGraphics`, `syncTrafficFlowOverlayRoadColors`, `stepTrafficFlowOverlayZoomAnimation` |
 | `gSON2` | Router | 21.4 KB | `tryEarlyGlueAlongRecovery`, `tryPromoteEndOnlyGlueToGlueAlong` |
 | `lFQmP` | Router | 13.9 KB | `tryJunctionGroupRotate` |
 | `4w60I` | Router | 14.0 KB | `tryRenderExtantJunctionCombinePreview`, `createGraphicsFromConstructionAction`, `renderPreviewFromGraphicsUpdateSteps`, `applyGraphicsUpdateSteps` |
 | `3oP3J` | Router | 10.2 KB | `UI_HIGHLIGHT_COLOR_HEX`, `DELETE_INDICATOR_COLOR_HEX`, `createDeleteIndicator`, `LANE_EXTENSION_ARROW_START_OFFSET`, `createLaneExtensionArrow`, `createHoverLaneDirectionArrowPool`, `updateHoverLaneDirectionArrows`, `updateLaneStartExtensionArrows` *(+1 more)* |
 | `c5qGK` | Router | 4.1 KB | `UNDO_LANE_LINK_KEYS`, `clonePlain`, `plainEqual`, `captureLaneSectionLinks`, `applyUndoLaneSectionLinks`, `captureJunctionFields`, `captureIntersectionFields`, `junctionFromUndoFields` *(+8 more)* |
-| `hC3Yz` | Router | 2.7 KB | `updateIntersectionConnectionPaths`, `removeLaneSectionIdFromAllIntersections` |
 | `5pxKp` | Router | 4.3 KB | `updateLaneTokenFrontage` |
+| `bdPU4` | Router | 2.8 KB | `updateRoundaboutDeletionHighlight`, `clearRoundaboutDeletionHighlight`, `getHighlightedRoundaboutIds`, `getHighlightedRoundaboutRefund`, `deleteRoundabouts` |
 | `6HkUs` | Router | 2.3 KB | `walkForwardAndBackwardFromTargetWithUpdatedLaneEndReferences`, `getLengthToChopOffForJunctionUpdate` |
 
 ## Traffic, Vehicles & Pathfinding (68)
@@ -245,7 +267,7 @@
 | `fldJX` | Router | 2.0 KB | `bindPathfindingPorts`, `bumpPathfindingWorldGeneration`, `getPathfindingWorldGeneration`, `assignPathfindingWorkerIndex`, `carIsWaitingForPathfinding`, `requestPickDest`, `requestPlanJourney`, `clearPathfindingWait` *(+3 more)* |
 | `84pTe` | Router | 1.2 KB | `CAR_COLOR_COUNT`, `CAR_COLOR_CHROMA`, `generateEqualLightnessOklchHex`, `generateEqualLightnessOklchPackedColor`, `CAR_COLORS`, `regenerateCarColorsForVisualTheme` |
 | `jtFIs` | Router | 0.2 KB | `CAR_WORKER_COUNT`, `PATHFINDING_WORKER_COUNT`, `HAPPINESS_WORKER_COUNT` |
-| `9ppyn` | Router | 13.1 KB | `clearCarSpriteCaches`, `generateAllCarSprites`, `regenerateCarSpritesForVisualTheme`, `createCarParticleLevels`, `attachResidentCarGraphics`, `registerCarVehicleType`, `syncCarGraphicsFromMetadata`, `CAR_COLOR_COUNT` |
+| `9ppyn` | Router | 13.4 KB | `clearCarSpriteCaches`, `generateAllCarSprites`, `regenerateCarSpritesForVisualTheme`, `createCarParticleLevels`, `attachResidentCarGraphics`, `registerCarVehicleType`, `getCarRenderPositions`, `syncCarGraphicsFromMetadata` *(+1 more)* |
 | `eEMSx` | Router | 0.3 KB | `clearCongestionDebugViz` |
 | `h2fzj` | Router | 15.2 KB | `clearNearbyOverlayRouteGraphics`, `syncNearbyOverlayRouteGraphics`, `buildNearbyOverlayRoutePath`, `drawSolidNearbyStyleRouteArrow`, `updateNearbyOverlayDestinationsIfApplicable` |
 | `fOuq0` | Router | 1.9 KB | `clearSelectedJourneyRouteGraphic`, `refreshSelectedJourneyRouteGraphicForVisualTheme`, `setSelectedJourneyPathPreview`, `syncSelectedJourneyRouteOverlay` |
@@ -253,7 +275,7 @@
 | `bQ34n` | Router | 1.1 KB | `compactRouteNodesForSave`, `expandRouteNodesFromSave` |
 | `2FxNM` | Router | 5.1 KB | `createInitialTutorialState`, `dismissMineTutorial`, `finishMineTutorialDoneAnimation`, `dismissFisheryTutorial`, `finishFisheryTutorialDoneAnimation`, `dismissTileUnlockTutorial`, `finishTileUnlockTutorialDoneAnimation`, `notifyTutorialEvent` *(+4 more)* |
 | `1Lwfl` | Router | 21.2 KB | `createParallelCarMetadataBuffers`, `ParallelResidentMetadata` |
-| `8Cnjy` | Router | 4.7 KB | `createResidentCar` |
+| `8Cnjy` | Router | 4.8 KB | `createResidentCar` |
 | `cSNtN` | Router | 2.0 KB | `creditPendingJourneyTimeBudgetIfAny`, `stashPendingJourneyTimeBudget`, `createInitialJourneyTimeBudgetFields`, `pickJourneyTypeByLowestTimeSpent` |
 | `8Cwgl` | Router | 0.5 KB | `depositHighwayNoiseFromCar` |
 | `kLrol` | Router | 0.3 KB | `depositStreetNoiseFromCar` |
@@ -278,12 +300,12 @@
 | `a8scP` | Router | 1.6 KB | `KEY_BINDING_ACTIONS`, `DEFAULT_KEY_BINDINGS`, `getBindingKeyFromEvent`, `isBindableKey`, `normalizeKeyBindings`, `assignKeyBinding`, `eventMatchesBindingKey`, `hasBlockingModifier` *(+5 more)* |
 | `bVJld` | Router | 3.0 KB | `LandTileUnlockIcon`, `translate(24 0)`, `translate(36 24)`, `translate(12 36)`, `translate(0 24)` |
 | `j3N6S` | Router | 0.8 KB | `logTrafficEraserSend`, `getRecentTrafficEraserSends` |
-| `kPe38` | Router | 49.9 KB | `MAX_CARS`, `CAR_WORKER_COUNT`, `PATHFINDING_WORKER_COUNT`, `HAPPINESS_WORKER_COUNT` |
+| `kPe38` | Router | 50.0 KB | `MAX_CARS`, `CAR_WORKER_COUNT`, `PATHFINDING_WORKER_COUNT`, `HAPPINESS_WORKER_COUNT` |
 | `6qOBP` | Router | 2.1 KB | `NewGameLockIcon`, `getLockTooltipAnchor`, `NewGameLockTooltip`, `useNewGameLockTooltip` |
 | `hKEi2` | Router | 3.3 KB | `packLockSet`, `unpackLockSet` |
 | `hrDEx` | Router | 2.9 KB | `packResidents`, `unpackResidents` |
 | `jOOvi` | Router | 19.5 KB | `PARALLEL_BUCKETED_LOCK_SET_CAPACITY`, `createParallelBucketedLockSetBuffers`, `ParallelBucketedLockSet` |
-| `ipWDw` | Router | 138.4 KB | `ParallelPathingManager`, `exit`, `entrance`, `entrance`, `exit`, `entrance`, `entrance`, `entrance` |
+| `ipWDw` | Router | 147.2 KB | `ParallelPathingManager`, `exit`, `entrance`, `entrance`, `exit`, `entrance`, `entrance`, `entrance` |
 | `5nbvi` | Router | 3.0 KB | `parseTutorialTipText`, `getTutorialTipParts`, `TUTORIAL_TIPS`, `PLACE_MINE_TIP`, `PLACE_FISHERY_TIP`, `UNLOCK_TILES_TIP` |
 | `3fsUt` | Router | 2.6 KB | `pickStartingUnlockRegion` |
 | `9JYQM` | Router | 1.2 KB | `purgeResidentCarOnMainThread` |
@@ -359,7 +381,7 @@
 | `pQySL` | Router | 0.3 KB | `createMountainCastShadowLodSystem`, `updateMountainCastShadowLodSystem` |
 | `cJ99F` | Router | 0.3 KB | `createTaggedTerrainShapeGraphics` |
 | `eesgK` | Router | 2.0 KB | `DEFAULT_MAP_SIZE`, `MIN_POINT_SPACING`, `MAX_POINT_SPACING`, `CHANNEL_COUNT_DIVISOR`, `MIN_EDGE_LENGTH`, `MAP_VORONOI_PADDING`, `generateGrid` |
-| `4j4D5` | Router | 106.9 KB | `elevatedShadow` |
+| `4j4D5` | Router | 108.0 KB | `elevatedShadow` |
 | `2w5wg` | Router | 0.5 KB | `ElevationBadge` |
 | `fEHeB` | Router | 6.0 KB | `fillPerfStressMap`, `createPerfStressSaveState` |
 | `7rgTH` | Router | 11.1 KB | `FIX_ISOLATED_LAND_ADOPT_NEIGHBOR_CELL_TYPES`, `participatesInFixIsolatedCells`, `canReceiveOverlayTerrain`, `canHaveMountainsOnTop`, `computeMapComponents`, `getAllComponents`, `getComponentDepth`, `getComponentOutline` *(+1 more)* |
@@ -398,7 +420,7 @@
 | `98TgQ` | Router | 0.1 KB | `IS_BETA_BUILD`, `isSaveIncompatibleWithThisBuild` |
 | `24roR` | Router | 1.9 KB | `LoadingSaveOverlay` |
 | `lYfIt` | Router | 5.1 KB | `migrateSaveObjectToLatest`, `encodeSaveObject`, `decodeSaveObjectForHydrate` |
-| `6wdhg` | Router | 9.6 KB | `SaveState` |
+| `6wdhg` | Router | 9.7 KB | `SaveState` |
 | `7R9Wv` | Router | 0.7 KB | `SettingsPage` |
 | `4P6kg` | Router | 13.7 KB | `SettingsPanel` |
 | `1KHqu` | Router | 10.5 KB | `TutorialTipsPanel` |
@@ -425,7 +447,7 @@
 | `h1BFZ` | Router | 14.8 KB | `isVideoRecordingActive`, `attachVideoRecorderHost`, `detachVideoRecorderHost`, `toggleVideoRecorderPanel`, `_`, `-`, `_` |
 | `8ULsK` | Router | 3.1 KB | `KeyBindingsPanel` |
 | `aCVng` | Router | 0.6 KB | `LoadGamePage` |
-| `4aR6e` | Boot | 200.0 KB | `LOCALISATION_KEYS`, `LOCALISATION_STRINGS` |
+| `4aR6e` | Boot | 202.3 KB | `LOCALISATION_KEYS`, `LOCALISATION_STRINGS` |
 | `d9Mr8` | Boot | 1.9 KB | `LOCALISATION_LANGUAGE_NATIVE_NAMES`, `getIntlLocale`, `isLocalisationLanguage`, `detectDefaultLocalisationLanguage`, `applyLocalisationLanguage`, `cycleLocalisationLanguage`, `-` |
 | `gCciw` | Router | 4.5 KB | `MainMenu` |
 | `25Z9o` | Router | 5.2 KB | `MENU_BG_BLUR_PX`, `createBlurredImageUrl`, `usePreviewImageFadeIn`, `useMenuImage`, `MenuBackground`, `image/png` |
@@ -474,14 +496,14 @@
 | `5G3NN` | Router | 0.2 KB | `getBreadcrumbLogLevelFromHttpStatusCode` |
 | `4fOlm` | Router | 1.4 KB | `isError`, `isErrorEvent`, `isDOMError`, `isDOMException`, `isString`, `isParameterizedString`, `isPrimitive`, `isPlainObject` *(+5 more)* |
 | `c3hw7` | Router | 0.3 KB | `linkedErrorsIntegration` |
-| `6WtVg` | Router | 3.0 KB | `logDeleteHighlightDebugDump` |
-| `g91Tp` | Router | 7.0 KB | `registerDebugConsoleCommands` |
+| `6WtVg` | Router | 3.1 KB | `logDeleteHighlightDebugDump` |
+| `g91Tp` | Router | 7.8 KB | `registerDebugConsoleCommands` |
 | `4ypqQ` | Router | 2.2 KB | `resetConstructionLog`, `beginConstructionLogEntry`, `finishConstructionLogEntry`, `getConstructionLogReport` |
-| `f5Ojv` | Router | 8.9 KB | `rollBackLastConfirmInOpenGroup`, `undoLastAction` |
+| `f5Ojv` | Router | 9.5 KB | `rollBackLastConfirmInOpenGroup`, `undoLastAction`, `applyUndoSubRecord`, `validateUndoSubRecord` |
 | `6svzS` | Router | 0.6 KB | `SENTRY_BUFFER_FULL_ERROR`, `makePromiseBuffer` |
 | `gUtgO` | Router | 1.5 KB | `WINDOW`, `shouldIgnoreOnError`, `wrap`, `getHttpRequestData` |
 
-## Other Game Modules (342)
+## Other Game Modules (343)
 
 | Parcel ID | Bundle | Size | Exported Symbols |
 | :--- | :--- | ---: | :--- |
@@ -511,7 +533,7 @@
 | `7h8HJ` | Router | 0.7 KB | `AlphaMask` |
 | `c0ZYE` | Router | 2.1 KB | `applyScopeDataToEvent`, `getCombinedScopeData` |
 | `8gINE` | Router | 0.3 KB | `applySdkMetadata` |
-| `b6Dv3` | Router | 0.3 KB | `AREA_DELETE_SHAPES`, `normalizeAreaDeleteShape`, `getAreaDeleteBrushRadius` |
+| `b6Dv3` | Router | 0.4 KB | `AREA_DELETE_SHAPES`, `normalizeAreaDeleteShape`, `normalizeAreaDeleteScope`, `getAreaDeleteBrushRadius` |
 | `gIPW8` | Router | 0.1 KB | `assignWithIgnore` |
 | `29oNY` | Router | 1.1 KB | `baggageHeaderToDynamicSamplingContext`, `dynamicSamplingContextToSentryBaggageHeader` |
 | `xZ5a3` | Router | 1.1 KB | `BatchableGraphics` |
@@ -603,6 +625,7 @@
 | `dQjt2` | Router | 1.4 KB | `epsilon`, `splitter`, `resulterrbound`, `sum`, `sum_three`, `scale`, `negate`, `estimate` *(+1 more)* |
 | `hC4G7` | Router | 2.1 KB | `EqualizerFilter` |
 | `a7tnm` | Router | 0.7 KB | `estimateVram`, `formatMegabytes` |
+| `g23BU` | Router | 3.8 KB | `expandDeletionSectionRangesForOrphanStubs`, `syncDeletionLocatorsToSectionRanges`, `isZeroLengthDeletionRange` |
 | `hvzQG` | Router | 0.5 KB | `extensions`, `mimes`, `supported` |
 | `iuB9z` | Router | 2.0 KB | `ExtensionType`, `AccessibilitySystem`, `Application`, `LoaderParserPriority`, `DOMAdapter`, `defaultFilterVert`, `AlphaFilter`, `BlurFilter` *(+22 more)* |
 | `i9BKe` | Router | 2.2 KB | `ExtensionType`, `extensions` |
@@ -619,7 +642,6 @@
 | `6Bj2k` | Router | 0.4 KB | `FILTERED_VALUE`, `PII_HEADER_SNIPPETS`, `SENSITIVE_KEY_SNIPPETS` |
 | `iNfnU` | Router | 0.3 KB | `filterQueryParams` |
 | `6PFDx` | Router | 0.3 KB | `filterUrlQuery` |
-| `1Pv9c` | Router | 4.8 KB | `finalizeDeletionAreaHighlight`, `applyDeletionAreaHighlight`, `clearDeletionAreaHighlight`, `resetAreaDeleteInteraction` |
 | `kkVML` | Router | 0.9 KB | `findMixin` |
 | `fI0NC` | Router | 0.5 KB | `fontStringFromTextStyle` |
 | `dhm8D` | Router | 0.2 KB | `formatDraftConstructionDistance` |
@@ -658,6 +680,7 @@
 | `3X1cb` | Router | 0.5 KB | `getLocationHref`, `getComponentName` |
 | `c1vp1` | Router | 0.3 KB | `getMaxFragmentPrecision` |
 | `1EHMq` | Router | 0.3 KB | `getMaxTexturesPerBatch` |
+| `8nkNK` | Router | 0.9 KB | `getMouthsSharingZones`, `sharedZoneProblem` |
 | `b3dPo` | Router | 0.7 KB | `getNativeImplementation`, `clearCachedImplementation` |
 | `hZ65T` | Router | 0.5 KB | `getNextPoint`, `getPreviousPoint` |
 | `168p3` | Router | 0.2 KB | `getOrientationOfPoints` |
@@ -696,7 +719,7 @@
 | `7DXSp` | Router | 0.2 KB | `isStreamedBeforeSendSpanCallback` |
 | `jknZI` | Router | 0.5 KB | `isWebGLSupported` |
 | `3MeAf` | Router | 0.3 KB | `isWebGPUSupported` |
-| `g23BU` | Router | 3.3 KB | `isZeroLengthDeletionRange`, `expandDeletionSectionRangesForOrphanStubs`, `syncDeletionLocatorsToSectionRanges` |
+| `Gdjf7` | Router | 0.1 KB | `isZeroLengthDeletionRange` |
 | `477Z2` | Router | 1.1 KB | `KEY_BINDING_ACTION_LABEL_KEYS`, `formatKeyLabel` |
 | `jv7bZ` | Router | 1.7 KB | `Line`, `Bar` |
 | `aEImn` | Router | 0.3 KB | `loadEnvironmentExtensions` |

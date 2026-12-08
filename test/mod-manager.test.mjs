@@ -879,7 +879,8 @@ test("loader shows fullscreen game-version mismatch notice only when gameRelease
     assert.ok(mismatch, "Expected fullscreen notice for untested gameRelease");
     assert.match(mismatch.innerHTML, /Modloader Version Mismatch/);
 
-    const matched = await runWithRelease("trafficity@1.0.0+77f3b25c56");
+    const pkg = require("../package.json");
+    const matched = await runWithRelease(pkg.trafficity.testedGameRelease);
     assert.equal(matched, null, "Expected no notice when gameRelease matches tested build");
 });
 

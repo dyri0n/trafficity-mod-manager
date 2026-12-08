@@ -12,5 +12,5 @@ Whenever you modify a core file (`src/**`, `runtime/**`, `ui/**`, `examples/**`,
    - `docs/api.html` (public `TrafficityMods` / `game` APIs; keep emoji-free)
    - `types/trafficity-mods.d.ts` (TypeScript/LSP declarations & JSDoc)
    - `AGENTS.md` / `GAME_BINDINGS.md` (repo architecture, game build history, keybindings)
-2. Whenever the patcher or modloader version is updated (`package.json`, `runtime/loader.js`), also update the version labels in the UI (`Backend::m_modloaderVersion` fallback / header) and update `modloaderVersion` in `examples/*/mod.json` and `registry.json` if the example mods are compatible.
+2. `package.json` is the single source of truth for `version` and `trafficity.testedGameRelease`. Whenever either changes, run `npm run sync-version` to propagate updates to `package-lock.json`, `runtime/loader.js`, `examples/*/mod.json`, and official `registry.json` entries (the Qt6 UI and unit tests read `package.json` automatically; rebuild the UI via `npm run build:ui` when `version` changes).
 3. Run `npm test` (which includes `tsc -p jsconfig.json --noEmit`) after documentation and type updates.

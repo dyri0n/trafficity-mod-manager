@@ -1,5 +1,18 @@
 cmake_minimum_required(VERSION 3.16)
-project(trafficity-mod-manager VERSION 1.4.5 LANGUAGES CXX)
+
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/../package.json" _TMOD_PKG_JSON)
+string(REGEX MATCH "\"version\"[ \t\r\n]*:[ \t\r\n]*\"([^\"]+)\"" _TMOD_VER_MATCH "${_TMOD_PKG_JSON}")
+if(_TMOD_VER_MATCH)
+    set(TMOD_VERSION "${CMAKE_MATCH_1}")
+else()
+    set(TMOD_VERSION "0.0.0-dev")
+endif()
+string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" TMOD_VERSION_NUMERIC "${TMOD_VERSION}")
+if(NOT TMOD_VERSION_NUMERIC)
+    set(TMOD_VERSION_NUMERIC "0.0.0")
+endif()
+
+project(trafficity-mod-manager VERSION ${TMOD_VERSION_NUMERIC} LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -15,4 +28,5 @@ qt_add_executable(trafficity-mod-manager
     qml.qrc
 )
 
+target_compile_definitions(trafficity-mod-manager PRIVATE TMOD_VERSION="${TMOD_VERSION}")
 target_link_libraries(trafficity-mod-manager PRIVATE Qt6::Quick Qt6::QuickControls2)

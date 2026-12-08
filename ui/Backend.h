@@ -135,11 +135,15 @@ private:
     void syncModsWatcher();
     static bool copyDirRecursive(const QString &srcPath, const QString &dstPath);
 
+#ifndef TMOD_VERSION
+#define TMOD_VERSION "0.0.0-dev"
+#endif
+
     QString m_repoRoot;
     QString m_gameDir;
     QString m_modsDir;
     QString m_gameRelease;
-    QString m_modloaderVersion = QStringLiteral("1.4.5");
+    QString m_modloaderVersion = QStringLiteral(TMOD_VERSION);
     QString m_statusText = QStringLiteral("Checking...");
     bool m_isPatched = false;
     bool m_isFound = false;

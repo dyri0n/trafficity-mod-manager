@@ -25,9 +25,11 @@
     const mouseBindings = [];
     /** @type {Map<string, unknown>} */
     const services = new Map();
-    /** Latest Trafficity game build (`dist/error-reporting.json` `release`) verified against this loader. */
-    const TESTED_GAME_RELEASE = "trafficity@1.0.0+77f3b25c56";
-    /** @type {{ modsDir: string, mods: TrafficityCatalogMod[], gameRelease?: string | null }} */
+    /** Fallback modloader version (overridden at runtime by `/api/mods` `modloaderVersion`). */
+    let modloaderVersion = "1.4.6-beta";
+    /** Latest Trafficity game build (`dist/error-reporting.json` `release`) verified against this loader (overridden at runtime by `/api/mods` `testedGameRelease`). */
+    const TESTED_GAME_RELEASE = "trafficity@1.0.0+69b06d11dd";
+    /** @type {{ modsDir: string, mods: TrafficityCatalogMod[], gameRelease?: string | null, modloaderVersion?: string | null, testedGameRelease?: string | null }} */
     let catalog = { modsDir: "", mods: [] };
     /** @type {{ updateAvailable?: boolean, currentVersion?: string | null, latestVersion?: string | null } | null} */
     let updateStatus = null;
@@ -1923,7 +1925,9 @@
 
     /** @type {TrafficityModsApi} */
     const api = {
-        version: "1.4.4",
+        get version() {
+            return modloaderVersion;
+        },
         game,
         buildings: buildingsApi,
         extendGame: /** @type {TrafficityModsApi["extendGame"]} */ ((/** @type {Record<string, unknown>} */ methods) => {
@@ -2031,6 +2035,9 @@
         xhr.send(null);
         if (xhr.status >= 200 && xhr.status < 300) {
             catalog = JSON.parse(xhr.responseText);
+            if (typeof catalog.modloaderVersion === "string" && catalog.modloaderVersion.trim()) {
+                modloaderVersion = catalog.modloaderVersion.trim();
+            }
         }
     } catch (err) {
         console.warn("[TrafficityMods] Failed to load mod catalog:", err);
@@ -2415,7 +2422,11 @@
 
     const maybeShowGameVersionNotice = () => {
         const running = typeof catalog.gameRelease === "string" ? catalog.gameRelease.trim() : "";
-        if (!running || running === TESTED_GAME_RELEASE) return;
+        const tested =
+            typeof catalog.testedGameRelease === "string" && catalog.testedGameRelease.trim()
+                ? catalog.testedGameRelease.trim()
+                : TESTED_GAME_RELEASE;
+        if (!running || running === tested) return;
         if (!document.body || document.getElementById("tmod-version-mismatch-notice")) return;
 
         const dismissKey = `tmod-dismissed-game-release:${running}`;
@@ -2525,7 +2536,7 @@
         const runEl = overlay.querySelector("#tmod-vmn-running");
         const testedEl = overlay.querySelector("#tmod-vmn-tested");
         if (runEl) runEl.textContent = running;
-        if (testedEl) testedEl.textContent = TESTED_GAME_RELEASE;
+        if (testedEl) testedEl.textContent = tested;
         renderUpdateNotice();
 
         const confirmModal = /** @type {HTMLElement | null} */ (overlay.querySelector("#tmod-vmn-confirm"));

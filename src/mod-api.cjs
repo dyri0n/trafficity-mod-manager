@@ -620,15 +620,23 @@ const createModRequestHandler = ({ rootDir, getPlayerSavesDir, fetchLatestReleas
         }
     };
 
-    const readModloaderVersion = async () => {
+    const readModloaderMeta = async () => {
         try {
             const raw = await fsp.readFile(modloaderVersionPath, "utf-8");
             const parsed = JSON.parse(raw);
-            return typeof parsed.version === "string" && parsed.version.trim() ? parsed.version.trim() : null;
+            return {
+                version: typeof parsed.version === "string" && parsed.version.trim() ? parsed.version.trim() : null,
+                testedGameRelease:
+                    typeof parsed.testedGameRelease === "string" && parsed.testedGameRelease.trim()
+                        ? parsed.testedGameRelease.trim()
+                        : null,
+            };
         } catch {
-            return null;
+            return { version: null, testedGameRelease: null };
         }
     };
+
+    const readModloaderVersion = async () => (await readModloaderMeta()).version;
 
     const getUpdateStatus = async () => {
         const currentVersion = await readModloaderVersion();
@@ -739,9 +747,12 @@ const createModRequestHandler = ({ rootDir, getPlayerSavesDir, fetchLatestReleas
         if (url.pathname === "/api/mods" && req.method === "GET") {
             const modsDir = await resolveModsDir(getPlayerSavesDir);
             const listed = await listMods(modsDir);
+            const loaderMeta = await readModloaderMeta();
             const data = {
                 ...listed,
                 gameRelease: await readGameRelease(),
+                modloaderVersion: loaderMeta.version,
+                testedGameRelease: loaderMeta.testedGameRelease,
             };
             if (url.searchParams.get("enabled") === "1") {
                 data.mods = data.mods.filter((m) => m.enabled && !m.error);
