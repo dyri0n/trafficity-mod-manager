@@ -29,6 +29,8 @@
     const TESTED_GAME_RELEASE = "trafficity@1.0.0+77f3b25c56";
     /** @type {{ modsDir: string, mods: TrafficityCatalogMod[], gameRelease?: string | null }} */
     let catalog = { modsDir: "", mods: [] };
+    /** @type {{ updateAvailable?: boolean, currentVersion?: string | null, latestVersion?: string | null } | null} */
+    let updateStatus = null;
     /** @type {Map<string, string>} */
     let dependencyWarnings = new Map();
 
@@ -1983,14 +1985,29 @@
                 body: JSON.stringify({ id: modId, config }),
             });
         },
-        addOverlay: (id, content) => {
+        addOverlay: (id, content, options) => {
+            const wantDock = Boolean(options && options.dock);
             const mount = () => {
                 let host = /** @type {HTMLDivElement | null} */ (document.getElementById(`tmod-overlay-${id}`));
                 if (!host) {
                     host = document.createElement("div");
                     host.id = `tmod-overlay-${id}`;
                     isolateUiElement(host);
-                    document.body.appendChild(host);
+                    if (wantDock) {
+                        host.setAttribute("data-tmod-dock", "pill");
+                        host.style.pointerEvents = "auto";
+                        const dock = document.getElementById("tmod-pill-dock");
+                        (dock || document.body).appendChild(host);
+                    } else {
+                        document.body.appendChild(host);
+                    }
+                } else if (wantDock) {
+                    host.setAttribute("data-tmod-dock", "pill");
+                    host.style.pointerEvents = "auto";
+                    const dock = document.getElementById("tmod-pill-dock");
+                    if (dock && host.parentElement !== dock) {
+                        dock.appendChild(host);
+                    }
                 }
                 if (typeof content === "string") {
                     host.innerHTML = content;
@@ -2113,9 +2130,55 @@
             .replaceAll(">", "&gt;")
             .replaceAll('"', "&quot;");
 
+    const renderUpdateNotice = () => {
+        const hasUpdate = Boolean(updateStatus && updateStatus.updateAvailable && updateStatus.latestVersion);
+        const message = hasUpdate
+            ? `Modloader v${updateStatus?.latestVersion} is available (running v${updateStatus?.currentVersion || "?"}). Close Trafficity and click Update Now in the Mod Manager.`
+            : "";
+
+        const root = document.getElementById("trafficity-mod-manager-root");
+        if (root) {
+            const pill = /** @type {HTMLElement | null} */ (root.querySelector("#tmod-pill"));
+            if (pill) {
+                pill.title = hasUpdate
+                    ? `Open Mod Manager (F9) - Modloader v${updateStatus?.latestVersion} available`
+                    : "Open Mod Manager (F9)";
+                if (pill.classList && typeof pill.classList.toggle === "function") {
+                    pill.classList.toggle("tmod-has-update", hasUpdate);
+                }
+            }
+            const pillTrack = /** @type {HTMLElement | null} */ (root.querySelector("#tmod-pill-track"));
+            if (pillTrack) {
+                if (hasUpdate) {
+                    const beltLabel = `Mods (${enabledMods.length}) • Update v${updateStatus?.latestVersion}`;
+                    const escaped = escapeHtml(beltLabel);
+                    pillTrack.innerHTML = `<span class="tmod-pill-copy">${escaped}</span><span class="tmod-pill-copy" aria-hidden="true">${escaped}</span>`;
+                } else {
+                    pillTrack.textContent = `Mods (${enabledMods.length})`;
+                }
+            }
+            const banner = /** @type {HTMLElement | null} */ (root.querySelector("#tmod-update-banner"));
+            if (banner) {
+                banner.textContent = message;
+                banner.style.display = hasUpdate ? "block" : "none";
+            }
+        }
+
+        const vmn = document.getElementById("tmod-version-mismatch-notice");
+        if (vmn) {
+            const hint = /** @type {HTMLElement | null} */ (vmn.querySelector("#tmod-vmn-update-hint"));
+            if (hint) {
+                hint.textContent = message;
+                hint.style.display = hasUpdate ? "block" : "none";
+            }
+        }
+    };
+
     const renderManager = () => {
         const root = document.getElementById("trafficity-mod-manager-root");
         if (!root) return;
+
+        renderUpdateNotice();
 
         const drawer = /** @type {HTMLElement | null} */ (root.querySelector("#tmod-drawer"));
         if (!drawer) return;
@@ -2190,10 +2253,26 @@
 
         const style = document.createElement("style");
         style.textContent = `
-            #trafficity-mod-manager-root { position: fixed; inset: 0; pointer-events: none; z-index: 999999; font-family: system-ui, -apple-system, sans-serif; }
-            #tmod-pill { pointer-events: auto; position: fixed; right: 14px; bottom: 14px; background: rgba(18, 22, 30, 0.88); color: #f3f6fc; border: 1px solid rgba(255,255,255,0.16); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; backdrop-filter: blur(8px); box-shadow: 0 4px 16px rgba(0,0,0,0.35); }
+            #trafficity-mod-manager-root { position: fixed; inset: 0; pointer-events: none; font-family: system-ui, -apple-system, sans-serif; }
+            #tmod-pill-dock { position: fixed; right: 14px; bottom: 14px; z-index: 10; display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; pointer-events: none; }
+            #tmod-pill { pointer-events: auto; position: relative; flex-shrink: 0; background: rgba(18, 22, 30, 0.88); color: #f3f6fc; border: 1px solid rgba(255,255,255,0.16); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; backdrop-filter: blur(8px); box-shadow: 0 4px 16px rgba(0,0,0,0.35); display: inline-flex; align-items: center; }
             #tmod-pill:hover { background: rgba(34, 42, 58, 0.96); }
-            #tmod-drawer { pointer-events: auto; position: fixed; right: 14px; bottom: 52px; width: 380px; max-height: 72vh; background: rgba(18, 22, 30, 0.96); color: #f3f6fc; border: 1px solid rgba(255,255,255,0.16); border-radius: 12px; display: none; flex-direction: column; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,0.55); backdrop-filter: blur(12px); }
+            #tmod-pill.tmod-has-update { background: rgba(6, 95, 70, 0.92); border-color: #10b981; color: #ecfdf5; animation: tmod-update-aura 2.4s ease-out infinite; }
+            #tmod-pill.tmod-has-update:hover { background: rgba(4, 120, 87, 0.96); }
+            .tmod-pill-viewport { display: inline-block; overflow: hidden; white-space: nowrap; max-width: 56px; vertical-align: bottom; }
+            .tmod-pill-track { display: inline-flex; align-items: center; white-space: nowrap; }
+            #tmod-pill.tmod-has-update .tmod-pill-track { animation: tmod-pill-belt 6s linear infinite; }
+            .tmod-pill-copy { display: inline-block; padding-right: 18px; }
+            @keyframes tmod-update-aura {
+                0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7), 0 4px 16px rgba(0,0,0,0.35); }
+                70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0), 0 4px 16px rgba(0,0,0,0.35); }
+                100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0), 0 4px 16px rgba(0,0,0,0.35); }
+            }
+            @keyframes tmod-pill-belt {
+                0%, 33.33% { transform: translateX(0); }
+                100% { transform: translateX(-50%); }
+            }
+            #tmod-drawer { pointer-events: auto; position: fixed; right: 14px; bottom: 52px; z-index: 999999; width: 380px; max-height: 72vh; background: rgba(18, 22, 30, 0.96); color: #f3f6fc; border: 1px solid rgba(255,255,255,0.16); border-radius: 12px; display: none; flex-direction: column; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,0.55); backdrop-filter: blur(12px); }
             .tmod-header { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.1); }
             .tmod-header h3 { margin: 0; font-size: 14px; font-weight: 700; }
             .tmod-actions { flex-shrink: 0; display: flex; gap: 6px; padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.08); }
@@ -2202,6 +2281,7 @@
             .tmod-btn-primary { background: #3b82f6; border-color: #3b82f6; color: #fff; font-weight: 600; }
             .tmod-btn-primary:hover { background: #2563eb; }
             #tmod-restart-banner { flex-shrink: 0; display: none; align-items: center; justify-content: space-between; padding: 8px 14px; background: rgba(245, 158, 11, 0.18); border-bottom: 1px solid rgba(245, 158, 11, 0.35); font-size: 12px; color: #fde68a; }
+            #tmod-update-banner { flex-shrink: 0; display: none; padding: 8px 14px; background: rgba(16, 185, 129, 0.16); border-bottom: 1px solid rgba(16, 185, 129, 0.35); font-size: 11px; line-height: 1.4; color: #a7f3d0; }
             #tmod-path-banner { flex-shrink: 0; display: none; flex-direction: column; gap: 6px; padding: 8px 14px; background: rgba(59, 130, 246, 0.14); border-bottom: 1px solid rgba(59, 130, 246, 0.3); font-size: 11px; color: #dbeafe; }
             #tmod-path-banner code { background: rgba(0,0,0,0.35); padding: 3px 6px; border-radius: 4px; word-break: break-all; user-select: text; }
             #tmod-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 10px 14px; display: flex; flex-direction: column; gap: 10px; }
@@ -2230,7 +2310,9 @@
         root.id = "trafficity-mod-manager-root";
         isolateUiElement(root);
         root.innerHTML = `
-            <button id="tmod-pill" title="Open Mod Manager (F9)">Mods (${enabledMods.length})</button>
+            <div id="tmod-pill-dock">
+                <button id="tmod-pill" title="Open Mod Manager (F9)"><span class="tmod-pill-viewport"><span class="tmod-pill-track" id="tmod-pill-track">Mods (${enabledMods.length})</span></span></button>
+            </div>
             <div id="tmod-drawer">
                 <div class="tmod-header">
                     <h3>Trafficity Mod Manager</h3>
@@ -2245,6 +2327,7 @@
                     <span>Mod changes apply after reload.</span>
                     <button class="tmod-btn tmod-btn-primary" id="tmod-reload-banner">Reload Now</button>
                 </div>
+                <div id="tmod-update-banner"></div>
                 <div id="tmod-path-banner">
                     <span id="tmod-path-label">Mods folder:</span>
                     <code id="tmod-path-value"></code>
@@ -2254,6 +2337,15 @@
             </div>
         `;
         document.body.appendChild(root);
+
+        const pillDock = root.querySelector("#tmod-pill-dock");
+        if (pillDock && typeof document.querySelectorAll === "function") {
+            for (const docked of document.querySelectorAll('[data-tmod-dock="pill"]')) {
+                if (docked.parentElement !== pillDock) {
+                    pillDock.appendChild(docked);
+                }
+            }
+        }
 
         root.querySelector("#tmod-pill")?.addEventListener("click", toggleManagerDrawer);
         root.querySelector("#tmod-close")?.addEventListener("click", toggleManagerDrawer);
@@ -2308,6 +2400,17 @@
 
         renderManager();
         maybeShowGameVersionNotice();
+        if (typeof fetch === "function") {
+            fetch("/api/update-status")
+                .then((res) => (res && res.ok ? res.json() : null))
+                .then((data) => {
+                    if (data && typeof data === "object") {
+                        updateStatus = data;
+                        renderUpdateNotice();
+                    }
+                })
+                .catch(() => {});
+        }
     };
 
     const maybeShowGameVersionNotice = () => {
@@ -2387,6 +2490,7 @@
                         Mods may behave unexpectedly, break UI panels, or fail to load until the modloader is updated for this game build.
                         Check for a Trafficity Mod Manager update or restore vanilla if you run into issues.
                     </p>
+                    <div id="tmod-vmn-update-hint" style="display:none;margin-top:14px;font-size:16px;font-weight:600;border-left:4px solid var(--vmn-border);padding-left:12px;"></div>
                 </div>
                 <div style="align-self:flex-end;display:flex;gap:16px;align-items:center;margin-top:28px;">
                     <button type="button" id="tmod-vmn-close-game" style="background:transparent;color:var(--vmn-fg);border:3px solid var(--vmn-border);padding:14px 26px;font-size:32px;font-weight:700;letter-spacing:-0.02em;cursor:pointer;line-height:1.05;">
@@ -2422,6 +2526,7 @@
         const testedEl = overlay.querySelector("#tmod-vmn-tested");
         if (runEl) runEl.textContent = running;
         if (testedEl) testedEl.textContent = TESTED_GAME_RELEASE;
+        renderUpdateNotice();
 
         const confirmModal = /** @type {HTMLElement | null} */ (overlay.querySelector("#tmod-vmn-confirm"));
 

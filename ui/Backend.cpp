@@ -34,6 +34,8 @@ Backend::Backend(QObject *parent)
     }
     QSettings appSettings(QStringLiteral("TrafficityModManager"), QStringLiteral("TrafficityModManager"));
     m_autoUpdateCheckEnabled = appSettings.value(QStringLiteral("autoUpdateCheckEnabled"), false).toBool();
+    m_betaUpdatesEnabled = appSettings.value(QStringLiteral("betaUpdatesEnabled"), m_modloaderVersion.contains(QLatin1Char('-'))).toBool();
+    m_gameDir = appSettings.value(QStringLiteral("gameDir")).toString().trimmed();
 
     refresh();
     if (m_autoUpdateCheckEnabled) {
@@ -63,6 +65,12 @@ void Backend::setGameDir(const QString &dir) {
         return;
     }
     m_gameDir = trimmed;
+    QSettings appSettings(QStringLiteral("TrafficityModManager"), QStringLiteral("TrafficityModManager"));
+    if (trimmed.isEmpty()) {
+        appSettings.remove(QStringLiteral("gameDir"));
+    } else {
+        appSettings.setValue(QStringLiteral("gameDir"), trimmed);
+    }
     emit stateChanged();
 }
 
@@ -974,6 +982,17 @@ void Backend::setAutoUpdateCheckEnabled(bool enabled) {
     }
 }
 
+void Backend::setBetaUpdatesEnabled(bool enabled) {
+    if (m_betaUpdatesEnabled == enabled) {
+        return;
+    }
+    m_betaUpdatesEnabled = enabled;
+    QSettings appSettings(QStringLiteral("TrafficityModManager"), QStringLiteral("TrafficityModManager"));
+    appSettings.setValue(QStringLiteral("betaUpdatesEnabled"), enabled);
+    emit updateChanged();
+    checkForUpdate();
+}
+
 void Backend::checkForUpdate() {
     const QString scriptPath = QDir(m_repoRoot).filePath(QStringLiteral("src/updater.mjs"));
     if (!QFile::exists(scriptPath)) {
@@ -1011,7 +1030,11 @@ void Backend::checkForUpdate() {
     connect(proc, &QProcess::errorOccurred, this, [proc](QProcess::ProcessError) {
         proc->deleteLater();
     });
-    proc->start(QStringLiteral("node"), {scriptPath, QStringLiteral("--check")});
+    proc->start(QStringLiteral("node"),
+                {scriptPath,
+                 QStringLiteral("--check"),
+                 QStringLiteral("--channel"),
+                 m_betaUpdatesEnabled ? QStringLiteral("beta") : QStringLiteral("stable")});
 }
 
 void Backend::applyUpdate() {
@@ -1029,7 +1052,12 @@ void Backend::applyUpdate() {
     }
     const QString pidStr = QString::number(QCoreApplication::applicationPid());
     if (QProcess::startDetached(QStringLiteral("node"),
-                                {scriptPath, QStringLiteral("--apply"), QStringLiteral("--pid"), pidStr},
+                                {scriptPath,
+                                 QStringLiteral("--apply"),
+                                 QStringLiteral("--pid"),
+                                 pidStr,
+                                 QStringLiteral("--channel"),
+                                 m_betaUpdatesEnabled ? QStringLiteral("beta") : QStringLiteral("stable")},
                                 m_repoRoot)) {
         QCoreApplication::quit();
     } else {
@@ -1044,4 +1072,23 @@ void Backend::openUpdateRelease() {
         url.host().compare(QStringLiteral("github.com"), Qt::CaseInsensitive) == 0) {
         QDesktopServices::openUrl(url);
     }
+}
+
+QVariantMap Backend::loadWindowGeometry() const {
+    QSettings appSettings(QStringLiteral("TrafficityModManager"), QStringLiteral("TrafficityModManager"));
+    const int width = qMax(960, appSettings.value(QStringLiteral("windowWidth"), 1060).toInt());
+    const int height = qMax(500, appSettings.value(QStringLiteral("windowHeight"), 660).toInt());
+    const bool maximized = appSettings.value(QStringLiteral("windowMaximized"), false).toBool();
+    return {
+        { QStringLiteral("width"), width },
+        { QStringLiteral("height"), height },
+        { QStringLiteral("maximized"), maximized },
+    };
+}
+
+void Backend::saveWindowGeometry(int width, int height, bool maximized) {
+    QSettings appSettings(QStringLiteral("TrafficityModManager"), QStringLiteral("TrafficityModManager"));
+    appSettings.setValue(QStringLiteral("windowWidth"), qMax(960, width));
+    appSettings.setValue(QStringLiteral("windowHeight"), qMax(500, height));
+    appSettings.setValue(QStringLiteral("windowMaximized"), maximized);
 }

@@ -8,8 +8,8 @@ Separated into **User Requirements** (gameplay, mods, UX, and player-facing bugf
 
 ## 1. Player-Facing Bugfixes
 
-- [ ] **Reload Game — Binary / Symbol Screen** ([`05-reload-binary-screen.md`](docs/internals/05-reload-binary-screen.md))
-  - Relaunch Electron cleanly when `resources/app.asar` changed on disk while the game was open, instead of rendering stale ASAR offsets as garbled symbols.
+- [x] **Reload Game — Binary / Symbol Screen** ([`05-reload-binary-screen.md`](docs/internals/05-reload-binary-screen.md))
+  - Relaunch Electron cleanly via `original-fs` `mtimeMs`/`size` detection (`releaseSingleInstanceLock` + `app.relaunch(); app.exit(0);`) when `resources/app.asar` changed on disk while the game was open.
 - [ ] **Redo Mod — Building Support** ([`06-redo-buildings.md`](docs/internals/06-redo-buildings.md))
   - Make Redo work for building placement and deletion (`"buildings placed"` / `"buildings deleted"`), not just roads.
 - [ ] **Eco-Scrubber — Mitigation Model & Smooth Overlay** ([`07-pollution-propagation-scrubber.md`](docs/internals/07-pollution-propagation-scrubber.md))
@@ -42,9 +42,9 @@ Separated into **User Requirements** (gameplay, mods, UX, and player-facing bugf
   - Flag invalid junctions, roundabout vs. sidelane preferences, and other routing behaviors.
 
 ## 3. UX & Companion App Parity
-- [ ] **Modloader Auto-Updater (In-Game Passive Notice)**:
+- [x] **Modloader Auto-Updater (In-Game Passive Notice)**:
   - *(Phase 1 & 2 done: `checksums.txt` in release CI, `src/updater.mjs --check`/`--apply`, and 1-click **Update Now** in Qt6 UI with `git pull` fallback.)*
-  - Add passive update notice in `F9` / version-mismatch screen reminding players to close the game and update via the Mod Manager.
+  - Added passive update notice (`GET /api/update-status` with 6h cache, `#tmod-update-banner` in `F9`, emerald pulsating marquee pill in shared `#tmod-pill-dock`, and `#tmod-vmn-update-hint` on the mismatch screen).
 - [ ] **In-Game `F9` Drawer & Qt6 UI Parity**
   - Add inline `settings.toml` editing in the `F9` drawer, clearer error feedback, keyboard accessibility, and responsive layout fixes across `ui/Main.qml` and the `F9` drawer.
 - [ ] **Accessibility & Visual Customization**
@@ -61,8 +61,8 @@ Separated into **User Requirements** (gameplay, mods, UX, and player-facing bugf
 # Part B — Technical Requirements (Modloader APIs, Plumbing & Audits)
 
 ## 1. Bugfix Implementation Plumbing
-- [ ] **Reload / ASAR Change Detection (`src/patch.mjs`, `electron/main.js`)**
-  - Record `app.asar` `mtimeMs` at startup; on `reload-game` IPC, call `app.relaunch(); app.exit(0);` if `mtimeMs` changed.
+- [x] **Reload / ASAR Change Detection (`src/patch.mjs`, `electron/main.js`)**
+  - Record `app.asar` `mtimeMs` & `size` at startup via `original-fs`; on `reload-game` IPC, release single-instance lock and call `app.relaunch(); app.exit(0);` if changed.
 - [ ] **Undo/Redo Building Sub-Records (`examples/redo-mod/mod.js`)**
   - Invert `"buildings placed"` ↔ `"buildings deleted"` in `buildRedoSubRecord`, remapping IDs via `history.renames.building` and locators via `history.renames.laneSection`; add unit tests.
 - [ ] **Raw vs. Mitigated Pollution Buffer (`examples/eco-scrubber-mod/mod.js`, `runtime/loader.js`)**
@@ -96,7 +96,7 @@ Separated into **User Requirements** (gameplay, mods, UX, and player-facing bugf
 - [ ] **Road & Traffic-Light Helpers (`mods.roads`)**: Expose `INTERSECTION_METADATA` (`5TAGW`), `TRAFFIC_LIGHT_HELPERS` (`dcoVe`), `game.getTrafficLightStatus(intersectionId)`, and read-only inspection of `laneSections`, `junctions`, and `intersections`.
 
 ## 3. Engineering & Quality Audits (`ROADMAP.md`)
-- [ ] **Security & Trust-Boundary Audit**: Zip-bomb / uncompressed-size limits & symlink guards in `extractZipBuffer` (`src/registry.mjs`), `sha256` hashes in `registry.json`, `Origin`/`Host` validation on `POST /api/mods/*` (`src/mod-api.cjs`), `innerHTML`/XSS audit in `F9` drawer (`runtime/loader.js`), and URL/path sanitization in `ui/Backend.cpp`.
+- [ ] **Security & Trust-Boundary Audit**: *(Done: zip-bomb/uncompressed-size/entry-count limits & symlink guards in `extractZipBuffer` (`src/registry.mjs`), `Origin`/`Host` validation on `POST /api/mods/*` & `/api/dev/*` (`src/mod-api.cjs`). Remaining: `sha256` hashes for built-in entries in `registry.json`, `innerHTML`/XSS audit in `F9` drawer (`runtime/loader.js`), and URL/path sanitization in `ui/Backend.cpp`.)*
 - [ ] **Steam-Update Resilience Audit**: Audit all 9 regex hooks in `src/patch.mjs`, all `ROUTER_MODULES` + `WORKER_MODULES` IDs, and DOM selectors; extend `verifyRouterHooks` / `npm run health` to verify `ROUTER_MODULES` and `WORKER_MODULES` against live `app.asar`.
 - [ ] **Runtime Performance & Memory Leak Audit**: Revoke `URL.createObjectURL` blobs in `PatchedTrafficityWorker`, scope `watchToolbelt`'s `MutationObserver`, skip redundant `measuring-grid` rAF redraws when camera is stationary, profile `eco-scrubber`, and move `computeModCodeHash` off the Qt6 GUI thread in `ui/Backend.cpp`.
 - [ ] **Cross-Platform & Failure-Mode Audit (Windows, Linux, Proton/Wine)**: Handle locked `app.asar` while Trafficity is running on Windows, spaces/Unicode in Steam paths, missing/corrupt `app.asar.bak`, offline registry fallback, and mod load-error isolation.

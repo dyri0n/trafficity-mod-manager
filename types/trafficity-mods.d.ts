@@ -1139,7 +1139,8 @@ declare global {
         setConfig(modId: string, config: Record<string, unknown>): Promise<void>;
 
         /** Mount or update an isolated HUD/overlay container (`#tmod-overlay-<id>`) that blocks click/wheel bleed into the canvas. Returns the host element when mounted synchronously, or `null` if deferred until `DOMContentLoaded`. */
-        addOverlay(id: string, content: string | Node): HTMLDivElement | null;
+        /** Mounts an isolated overlay element; pass `{ dock: true }` to align it right-to-left inside the bottom-right pill dock. */
+        addOverlay(id: string, content: string | Node, options?: { dock?: boolean }): HTMLDivElement | null;
     }
 
     interface Window {

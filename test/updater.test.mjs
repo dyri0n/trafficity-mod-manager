@@ -15,12 +15,16 @@ import {
     selectPlatformAsset,
 } from "../src/updater.mjs";
 
-test("compareSemver compares major, minor, patch, and leading v prefixes", () => {
+test("compareSemver compares major, minor, patch, prerelease, and leading v prefixes", () => {
     assert.equal(compareSemver("1.4.4", "1.4.5"), -1);
     assert.equal(compareSemver("v1.4.4", "1.4.4"), 0);
     assert.equal(compareSemver("1.5.0", "1.4.9"), 1);
     assert.equal(compareSemver("2.0.0", "v1.9.9"), 1);
-    assert.equal(compareSemver("1.4.4-beta.1", "1.4.4"), 0);
+    assert.equal(compareSemver("1.4.4-beta.1", "1.4.4"), -1);
+    assert.equal(compareSemver("1.4.5-beta.1", "1.4.5-beta.2"), -1);
+    assert.equal(compareSemver("1.4.5-beta.2", "1.4.5-beta.10"), -1);
+    assert.equal(compareSemver("1.4.5-beta.10", "1.4.5"), -1);
+    assert.equal(compareSemver("1.4.4", "1.4.5-beta.1"), -1);
 });
 
 test("parseChecksums and isAllowedDownloadUrl validate GitHub release hashes and hosts", () => {
@@ -238,6 +242,58 @@ test("applyUpdate extracts verified portable archive, falls back on git clone, a
                 }),
             /SHA-256 mismatch/,
         );
+    } finally {
+        server.closeAllConnections?.();
+        await new Promise((resolve) => server.close(resolve));
+        await fs.rm(tmp, { recursive: true, force: true });
+    }
+});
+
+
+test("checkForUpdate beta channel picks highest prerelease or stable release and ignores drafts", async () => {
+    const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "tmod-beta-check-"));
+    const appDir = path.join(tmp, "app");
+    await fs.mkdir(appDir, { recursive: true });
+    await fs.writeFile(path.join(appDir, "package.json"), JSON.stringify({ version: "1.4.4" }), "utf8");
+
+    const releases = [
+        { tag_name: "v1.4.6-beta.1", draft: true, prerelease: true, html_url: "http://127.0.0.1/draft", assets: [] },
+        { tag_name: "v1.4.5-beta.2", draft: false, prerelease: true, html_url: "http://127.0.0.1/beta2", assets: [] },
+        { tag_name: "v1.4.5-beta.1", draft: false, prerelease: true, html_url: "http://127.0.0.1/beta1", assets: [] },
+        { tag_name: "v1.4.4", draft: false, prerelease: false, html_url: "http://127.0.0.1/stable", assets: [] },
+    ];
+
+    const server = http.createServer((req, res) => {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(releases));
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = /** @type {import("node:net").AddressInfo} */ (server.address());
+    const apiUrl = `http://127.0.0.1:${port}/releases`;
+
+    try {
+        const betaRes = await checkForUpdate({
+            appRoot: appDir,
+            channel: "beta",
+            apiUrl,
+            allowInsecureHostsForTest: true,
+        });
+        assert.equal(betaRes.ok, true);
+        assert.equal(betaRes.channel, "beta");
+        assert.equal(betaRes.isPrerelease, true);
+        assert.equal(betaRes.latestVersion, "1.4.5-beta.2");
+        assert.equal(betaRes.updateAvailable, true);
+
+        const stableRes = await checkForUpdate({
+            appRoot: appDir,
+            channel: "stable",
+            apiUrl,
+            allowInsecureHostsForTest: true,
+        });
+        assert.equal(stableRes.ok, true);
+        assert.equal(stableRes.channel, "stable");
+        assert.equal(stableRes.latestVersion, "1.4.4");
+        assert.equal(stableRes.updateAvailable, false);
     } finally {
         server.closeAllConnections?.();
         await new Promise((resolve) => server.close(resolve));

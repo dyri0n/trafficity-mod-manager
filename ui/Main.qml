@@ -11,6 +11,30 @@ ApplicationWindow {
     visible: true
     title: "Trafficity Mod Manager"
     color: "#0f131a"
+    property int normalWidth: 1060
+    property int normalHeight: 660
+
+    onWidthChanged: {
+        if (visibility !== Window.Maximized && width >= minimumWidth) {
+            normalWidth = width
+        }
+    }
+    onHeightChanged: {
+        if (visibility !== Window.Maximized && height >= minimumHeight) {
+            normalHeight = height
+        }
+    }
+    Component.onCompleted: {
+        var geom = backend.loadWindowGeometry()
+        normalWidth = geom.width
+        normalHeight = geom.height
+        width = geom.width
+        height = geom.height
+        if (geom.maximized) {
+            visibility = Window.Maximized
+        }
+    }
+    onClosing: backend.saveWindowGeometry(normalWidth, normalHeight, visibility === Window.Maximized)
 
     function installedModVersion(modId) {
         if (!modId) return ""
@@ -77,6 +101,17 @@ ApplicationWindow {
             color: compatible ? "#86efac" : "#fde68a"
             font.pixelSize: 10
             font.weight: Font.DemiBold
+        }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        z: -1
+        onPressed: (mouse) => {
+            if (gameDirField.activeFocus) {
+                root.contentItem.forceActiveFocus()
+            }
+            mouse.accepted = false
         }
     }
 
@@ -385,6 +420,48 @@ ApplicationWindow {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: backend.autoUpdateCheckEnabled = !backend.autoUpdateCheckEnabled
+                            }
+                        }
+                    }
+
+                    Row {
+                        height: 34
+                        spacing: 8
+
+                        Rectangle {
+                            width: 16
+                            height: 16
+                            radius: 4
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: backend.betaUpdatesEnabled ? "#059669" : "#0b0e14"
+                            border.width: 1
+                            border.color: backend.betaUpdatesEnabled ? "#10b981" : "#475569"
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: backend.betaUpdatesEnabled ? "✓" : ""
+                                color: "#ffffff"
+                                font.pixelSize: 11
+                                font.weight: Font.Bold
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: backend.betaUpdatesEnabled = !backend.betaUpdatesEnabled
+                            }
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Beta updates"
+                            color: backend.betaUpdatesEnabled ? "#6ee7b7" : "#94a3b8"
+                            font.pixelSize: 12
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: backend.betaUpdatesEnabled = !backend.betaUpdatesEnabled
                             }
                         }
                     }

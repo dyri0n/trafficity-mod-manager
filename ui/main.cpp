@@ -6,6 +6,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
+#include <QSettings>
 #include <QTemporaryDir>
 #include <QTimer>
 
@@ -16,6 +17,8 @@ static int runSelfTest(int argc, char *argv[]) {
     if (!tmp.isValid()) return 1;
     const QString modsDir = tmp.filePath(QStringLiteral("mods"));
     qputenv("TRAFFICITY_MODS_DIR", modsDir.toUtf8());
+    QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, tmp.path());
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, tmp.path());
 
     QCoreApplication app(argc, argv);
     Backend backend;
@@ -90,6 +93,59 @@ static int runSelfTest(int argc, char *argv[]) {
         backend.isModUpdateAvailable(QStringLiteral("nonexistent-mod"), QStringLiteral("2.0.0"))) {
         qWarning("Self-test failed: isModUpdateAvailable check");
         return 8;
+    }
+
+    // Issue #2: Game Dir persistence across Backend restarts
+    const QString customGameDir = tmp.filePath(QStringLiteral("CustomTrafficity"));
+    backend.setGameDir(customGameDir);
+    {
+        Backend reloaded;
+        if (reloaded.gameDir() != customGameDir) {
+            qWarning("Self-test failed: gameDir did not persist across restart");
+            return 9;
+        }
+        reloaded.setGameDir(QString());
+        Backend cleared;
+        if (!cleared.gameDir().isEmpty()) {
+            qWarning("Self-test failed: clearing gameDir did not remove persisted value");
+            return 10;
+        }
+    }
+
+    // Issue #3: Window geometry persistence & clamping
+    const QVariantMap defaults = backend.loadWindowGeometry();
+    if (defaults.value(QStringLiteral("width")).toInt() != 1060 ||
+        defaults.value(QStringLiteral("height")).toInt() != 660 ||
+        defaults.value(QStringLiteral("maximized")).toBool()) {
+        qWarning("Self-test failed: default window geometry mismatch");
+        return 11;
+    }
+    backend.saveWindowGeometry(1440, 900, true);
+    const QVariantMap saved = backend.loadWindowGeometry();
+    if (saved.value(QStringLiteral("width")).toInt() != 1440 ||
+        saved.value(QStringLiteral("height")).toInt() != 900 ||
+        !saved.value(QStringLiteral("maximized")).toBool()) {
+        qWarning("Self-test failed: saved window geometry did not persist");
+        return 12;
+    }
+    backend.saveWindowGeometry(300, 200, false);
+    const QVariantMap clamped = backend.loadWindowGeometry();
+    if (clamped.value(QStringLiteral("width")).toInt() != 960 ||
+        clamped.value(QStringLiteral("height")).toInt() != 500 ||
+        clamped.value(QStringLiteral("maximized")).toBool()) {
+        qWarning("Self-test failed: window geometry did not clamp to minimum bounds");
+        return 13;
+    }
+
+    // Opt-in beta update channel persistence
+    backend.setBetaUpdatesEnabled(true);
+    {
+        Backend reloadedBeta;
+        if (!reloadedBeta.betaUpdatesEnabled()) {
+            qWarning("Self-test failed: betaUpdatesEnabled did not persist");
+            return 14;
+        }
+        reloadedBeta.setBetaUpdatesEnabled(false);
     }
 
     qInfo("Backend self-test passed.");

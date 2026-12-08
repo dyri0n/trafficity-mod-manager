@@ -75,6 +75,10 @@ node --test
 
 ## Releasing & CI
 
-- **CI (`.github/workflows/ci.yml`):** Runs `npm run typecheck` and `npm test` on PRs and pushes to `main`.
-- **Releases (`.github/workflows/release-mods.yml`):** Tagging a release (`git tag v1.4.4 && git push --tags`) automatically builds portable Windows/Linux packages, zips `examples/*`, and attaches them to the GitHub Release.
+- **Branches (`main` vs `beta`):**
+  - `main` is the stable release branch (tagged `vX.Y.Z`, published as GitHub Latest Release).
+  - `beta` is the long-lived rolling beta branch for upcoming features, fixes, and beta-targeted contributor PRs. Every push/merge to `beta` automatically builds and publishes a versioned GitHub Pre-release (`vX.Y.Z-beta.N`) without changing `releases/latest`. Players can opt in via the **Beta updates** toggle in the Mod Manager UI (or `node src/updater.mjs --check --channel beta`).
+  - When ready to promote beta to stable: merge `beta` into `main`, tag `vX.Y.Z`, and push `main` + tag.
+- **CI (`.github/workflows/ci.yml`):** Runs `npm run typecheck` and `npm test` on PRs and pushes to `main` and `beta`.
+- **Releases (`.github/workflows/release-mods.yml`):** Pushing to `beta` publishes `v<version>-beta.<N>` as a pre-release; tagging `v<version>` on `main` publishes the stable Latest Release with portable Windows/Linux packages, `checksums.txt`, and zipped `examples/*`.
 - **Internal Architecture & Research:** See [`AGENTS.md`](AGENTS.md), [`ROADMAP.md`](ROADMAP.md), [`GAME_BINDINGS.md`](GAME_BINDINGS.md), and [`docs/internals/README.md`](docs/internals/README.md).

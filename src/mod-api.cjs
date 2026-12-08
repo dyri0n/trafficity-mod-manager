@@ -485,12 +485,98 @@ const listMods = async (modsDir) => {
     return { modsDir, mods };
 };
 
+const UPDATE_CHECK_TTL_MS = 6 * 60 * 60 * 1000;
+const LATEST_RELEASE_API_URL = "https://api.github.com/repos/dyri0n/trafficity-mod-manager/releases/latest";
+const LATEST_RELEASES_LIST_API_URL = "https://api.github.com/repos/dyri0n/trafficity-mod-manager/releases?per_page=10";
+
 /**
- * @param {{ rootDir: string, getPlayerSavesDir: () => Promise<string> | string }} options
+ * @param {string} aRaw
+ * @param {string} bRaw
  */
-const createModRequestHandler = ({ rootDir, getPlayerSavesDir }) => {
+const compareModloaderSemver = (aRaw, bRaw) => {
+    /** @param {string} raw */
+    const parse = (raw) => {
+        const cleaned = String(raw || "").trim().replace(/^v/i, "").split("+")[0];
+        const dashIdx = cleaned.indexOf("-");
+        const coreStr = dashIdx >= 0 ? cleaned.slice(0, dashIdx) : cleaned;
+        const preStr = dashIdx >= 0 ? cleaned.slice(dashIdx + 1) : "";
+        const parts = coreStr.split(".");
+        if (parts.length === 0 || parts.length > 3) return null;
+        const nums = parts.map((p) => Number(p));
+        if (nums.some((n) => !Number.isInteger(n) || n < 0)) return null;
+        return { core: [nums[0] || 0, nums[1] || 0, nums[2] || 0], pre: preStr ? preStr.split(".") : [] };
+    };
+    const a = parse(aRaw);
+    const b = parse(bRaw);
+    if (!a || !b) return 0;
+    for (let i = 0; i < 3; i++) {
+        if (a.core[i] !== b.core[i]) return a.core[i] > b.core[i] ? 1 : -1;
+    }
+    if (a.pre.length === 0 && b.pre.length === 0) return 0;
+    if (a.pre.length === 0) return 1;
+    if (b.pre.length === 0) return -1;
+    const preLen = Math.min(a.pre.length, b.pre.length);
+    for (let i = 0; i < preLen; i++) {
+        const aId = a.pre[i];
+        const bId = b.pre[i];
+        const aNum = /^\d+$/.test(aId) ? Number.parseInt(aId, 10) : null;
+        const bNum = /^\d+$/.test(bId) ? Number.parseInt(bId, 10) : null;
+        if (aNum !== null && bNum !== null) {
+            if (aNum !== bNum) return aNum > bNum ? 1 : -1;
+        } else if (aNum !== null || bNum !== null) {
+            return aNum !== null ? -1 : 1;
+        } else if (aId !== bId) {
+            return aId > bId ? 1 : -1;
+        }
+    }
+    if (a.pre.length === b.pre.length) return 0;
+    return a.pre.length > b.pre.length ? 1 : -1;
+};
+
+/** @param {boolean} [includePrereleases] */
+const defaultFetchLatestRelease = async (includePrereleases = false) => {
+    const url = includePrereleases ? LATEST_RELEASES_LIST_API_URL : LATEST_RELEASE_API_URL;
+    const res = await fetch(url, {
+        headers: {
+            Accept: "application/vnd.github+json",
+            "User-Agent": "trafficity-mod-manager",
+        },
+        signal: AbortSignal.timeout(2500),
+    });
+    if (!res.ok) return null;
+    const payload = await res.json();
+    /** @type {{ tag_name?: unknown, html_url?: unknown, draft?: unknown, prerelease?: unknown } | null} */
+    let data = null;
+    if (Array.isArray(payload)) {
+        const candidates = payload.filter(
+            (r) => r && !r.draft && typeof r.tag_name === "string" && r.tag_name.trim().length > 0 && (includePrereleases || !r.prerelease),
+        );
+        candidates.sort((a, b) => compareModloaderSemver(String(b.tag_name || ""), String(a.tag_name || "")));
+        data = candidates[0] || null;
+    } else if (payload && typeof payload === "object") {
+        data = payload;
+    }
+    const version = typeof data?.tag_name === "string" ? data.tag_name.trim().replace(/^v/i, "") : "";
+    if (!version) return null;
+    return {
+        version,
+        releaseUrl: typeof data?.html_url === "string" ? data.html_url : null,
+    };
+};
+
+/**
+ * @param {{
+ *   rootDir: string,
+ *   getPlayerSavesDir: () => Promise<string> | string,
+ *   fetchLatestRelease?: (includePrereleases?: boolean) => Promise<{ version: string, releaseUrl?: string | null } | null>,
+ * }} options
+ */
+const createModRequestHandler = ({ rootDir, getPlayerSavesDir, fetchLatestRelease = defaultFetchLatestRelease }) => {
     const loaderPath = path.join(rootDir, "electron", "mod-loader.js");
+    const modloaderVersionPath = path.join(rootDir, "electron", "modloader-version.json");
     const errorReportingPath = path.join(rootDir, "dist", "error-reporting.json");
+    /** @type {{ checkedAt: number, currentVersion: string, latestVersion: string | null, updateAvailable: boolean, releaseUrl: string | null } | null} */
+    let cachedUpdateStatus = null;
 
     const MAX_CONSOLE_LOGS = 500;
     /** @type {Array<{ seq: number, ts: number, level: string, text: string }>} */
@@ -534,12 +620,122 @@ const createModRequestHandler = ({ rootDir, getPlayerSavesDir }) => {
         }
     };
 
+    const readModloaderVersion = async () => {
+        try {
+            const raw = await fsp.readFile(modloaderVersionPath, "utf-8");
+            const parsed = JSON.parse(raw);
+            return typeof parsed.version === "string" && parsed.version.trim() ? parsed.version.trim() : null;
+        } catch {
+            return null;
+        }
+    };
+
+    const getUpdateStatus = async () => {
+        const currentVersion = await readModloaderVersion();
+        if (!currentVersion) {
+            return { ok: false, currentVersion: null, latestVersion: null, updateAvailable: false, releaseUrl: null };
+        }
+        const now = Date.now();
+        if (
+            cachedUpdateStatus &&
+            cachedUpdateStatus.currentVersion === currentVersion &&
+            now - cachedUpdateStatus.checkedAt < UPDATE_CHECK_TTL_MS
+        ) {
+            return { ok: true, ...cachedUpdateStatus };
+        }
+        const modsDir = await resolveModsDir(getPlayerSavesDir);
+        const cachePath = path.join(path.dirname(modsDir), "modloader-update-cache.json");
+        try {
+            const diskRaw = await fsp.readFile(cachePath, "utf-8");
+            const disk = JSON.parse(diskRaw);
+            if (
+                disk &&
+                disk.currentVersion === currentVersion &&
+                typeof disk.checkedAt === "number" &&
+                now - disk.checkedAt < UPDATE_CHECK_TTL_MS
+            ) {
+                cachedUpdateStatus = {
+                    checkedAt: disk.checkedAt,
+                    currentVersion,
+                    latestVersion: typeof disk.latestVersion === "string" ? disk.latestVersion : null,
+                    updateAvailable: Boolean(disk.updateAvailable),
+                    releaseUrl: typeof disk.releaseUrl === "string" ? disk.releaseUrl : null,
+                };
+                return { ok: true, ...cachedUpdateStatus };
+            }
+        } catch {
+            // Cache miss or unreadable; continue to live check.
+        }
+        try {
+            const includePrereleases = currentVersion.includes("-");
+            const latest = await fetchLatestRelease(includePrereleases);
+            if (!latest || !latest.version) {
+                return { ok: false, currentVersion, latestVersion: null, updateAvailable: false, releaseUrl: null };
+            }
+            const nextStatus = {
+                checkedAt: now,
+                currentVersion,
+                latestVersion: latest.version,
+                updateAvailable: compareModloaderSemver(latest.version, currentVersion) > 0,
+                releaseUrl: latest.releaseUrl || null,
+            };
+            cachedUpdateStatus = nextStatus;
+            try {
+                await fsp.mkdir(path.dirname(cachePath), { recursive: true });
+                await fsp.writeFile(cachePath, JSON.stringify(nextStatus, null, 2) + "\n", "utf-8");
+            } catch {
+                // Ignore disk cache write errors.
+            }
+            return { ok: true, ...nextStatus };
+        } catch {
+            return { ok: false, currentVersion, latestVersion: null, updateAvailable: false, releaseUrl: null };
+        }
+    };
+
+    /** @param {string | undefined} hostHeader */
+    const isLoopbackHostHeader = (hostHeader) => {
+        if (typeof hostHeader !== "string" || !hostHeader.trim()) return true;
+        const raw = hostHeader.trim().toLowerCase();
+        const hostname = raw.startsWith("[")
+            ? raw.slice(1, raw.indexOf("]") === -1 ? raw.length : raw.indexOf("]"))
+            : raw.split(":")[0];
+        return hostname === "127.0.0.1" || hostname === "localhost" || hostname === "::1";
+    };
+
+    /** @param {import("node:http").IncomingMessage} req */
+    const isAllowedMutationRequest = (req) => {
+        const host = typeof req.headers.host === "string" ? req.headers.host.trim() : "";
+        if (host && !isLoopbackHostHeader(host)) {
+            return false;
+        }
+        const origin = typeof req.headers.origin === "string" ? req.headers.origin.trim() : "";
+        if (!origin) {
+            return true;
+        }
+        try {
+            const originUrl = new URL(origin);
+            if (originUrl.protocol !== "http:" || !isLoopbackHostHeader(originUrl.host)) {
+                return false;
+            }
+            if (host && originUrl.host.toLowerCase() !== host.toLowerCase()) {
+                return false;
+            }
+            return true;
+        } catch {
+            return false;
+        }
+    };
+
     /**
      * @param {import("node:http").IncomingMessage} req
      * @param {import("node:http").ServerResponse} res
      * @param {URL} url
      */
     return async (req, res, url) => {
+        if (req.method === "POST" && (url.pathname.startsWith("/api/mods/") || url.pathname.startsWith("/api/dev/")) && !isAllowedMutationRequest(req)) {
+            sendJson(res, 403, { error: "Forbidden origin or host" });
+            return true;
+        }
         if (url.pathname === "/api/mods" && req.method === "GET") {
             const modsDir = await resolveModsDir(getPlayerSavesDir);
             const listed = await listMods(modsDir);
@@ -551,6 +747,11 @@ const createModRequestHandler = ({ rootDir, getPlayerSavesDir }) => {
                 data.mods = data.mods.filter((m) => m.enabled && !m.error);
             }
             sendJson(res, 200, data);
+            return true;
+        }
+
+        if (url.pathname === "/api/update-status" && req.method === "GET") {
+            sendJson(res, 200, await getUpdateStatus());
             return true;
         }
 

@@ -14,13 +14,21 @@ const { extractConfigValues, updateTomlValues } = require("./toml.cjs");
 export const DEFAULT_REGISTRY_URL =
     "https://raw.githubusercontent.com/dyri0n/trafficity-mod-manager/main/registry.json";
 
+const DEFAULT_MAX_ZIP_ENTRIES = 500;
+const DEFAULT_MAX_ZIP_ENTRY_BYTES = 20 * 1024 * 1024;
+const DEFAULT_MAX_ZIP_TOTAL_BYTES = 50 * 1024 * 1024;
+
 /**
  * Pure-Node ZIP extractor supporting Stored (method 0) and Deflate (method 8).
- * Validates entry paths to prevent directory traversal.
+ * Validates entry paths, symlinks, and uncompressed size limits to prevent directory traversal and zip bombs.
  * @param {Buffer | Uint8Array} zipBuffer
  * @param {string} destDir
+ * @param {{ maxEntries?: number, maxEntryBytes?: number, maxTotalBytes?: number }} [limits]
  */
-export const extractZipBuffer = async (zipBuffer, destDir) => {
+export const extractZipBuffer = async (zipBuffer, destDir, limits = {}) => {
+    const maxEntries = typeof limits.maxEntries === "number" && Number.isFinite(limits.maxEntries) && limits.maxEntries > 0 ? limits.maxEntries : DEFAULT_MAX_ZIP_ENTRIES;
+    const maxEntryBytes = typeof limits.maxEntryBytes === "number" && Number.isFinite(limits.maxEntryBytes) && limits.maxEntryBytes > 0 ? limits.maxEntryBytes : DEFAULT_MAX_ZIP_ENTRY_BYTES;
+    const maxTotalBytes = typeof limits.maxTotalBytes === "number" && Number.isFinite(limits.maxTotalBytes) && limits.maxTotalBytes > 0 ? limits.maxTotalBytes : DEFAULT_MAX_ZIP_TOTAL_BYTES;
     const buf = Buffer.isBuffer(zipBuffer) ? zipBuffer : Buffer.from(zipBuffer);
     // Find End of Central Directory (EOCD: 0x06054b50)
     let eocdOffset = -1;
@@ -36,11 +44,15 @@ export const extractZipBuffer = async (zipBuffer, destDir) => {
     }
 
     const totalEntries = buf.readUInt16LE(eocdOffset + 10);
+    if (totalEntries > maxEntries) {
+        throw new Error(`ZIP archive exceeds maximum entry count (${totalEntries} > ${maxEntries})`);
+    }
     const cdOffset = buf.readUInt32LE(eocdOffset + 16);
     const baseDest = path.resolve(destDir);
     await fsp.mkdir(baseDest, { recursive: true });
 
     let ptr = cdOffset;
+    let totalBytes = 0;
     const extractedFiles = [];
 
     for (let idx = 0; idx < totalEntries; idx++) {
@@ -49,12 +61,19 @@ export const extractZipBuffer = async (zipBuffer, destDir) => {
         }
         const method = buf.readUInt16LE(ptr + 10);
         const compressedSize = buf.readUInt32LE(ptr + 20);
+        const uncompressedSize = buf.readUInt32LE(ptr + 24);
         const nameLen = buf.readUInt16LE(ptr + 28);
         const extraLen = buf.readUInt16LE(ptr + 30);
         const commentLen = buf.readUInt16LE(ptr + 32);
+        const externalAttrs = buf.readUInt32LE(ptr + 38);
         const localHeaderOffset = buf.readUInt32LE(ptr + 42);
         const entryName = buf.toString("utf-8", ptr + 46, ptr + 46 + nameLen);
         ptr += 46 + nameLen + extraLen + commentLen;
+
+        // Block UNIX symlinks (st_mode S_IFLNK = 0o120000 in upper 16 bits of external attributes).
+        if (((externalAttrs >>> 16) & 0o170000) === 0o120000) {
+            throw new Error(`Blocked symlink ZIP entry: ${entryName}`);
+        }
 
         const cleanName = entryName.replace(/\\/g, "/");
         if (!cleanName || cleanName.endsWith("/")) {
@@ -66,6 +85,13 @@ export const extractZipBuffer = async (zipBuffer, destDir) => {
             throw new Error(`Blocked unsafe ZIP entry path: ${entryName}`);
         }
 
+        if (uncompressedSize > maxEntryBytes) {
+            throw new Error(`ZIP entry exceeds maximum uncompressed size (${entryName})`);
+        }
+        if (totalBytes + uncompressedSize > maxTotalBytes) {
+            throw new Error(`ZIP archive exceeds maximum uncompressed size (${maxTotalBytes} bytes)`);
+        }
+
         if (buf.readUInt32LE(localHeaderOffset) !== 0x04034b50) {
             throw new Error(`Invalid ZIP local header for ${entryName}`);
         }
@@ -74,13 +100,29 @@ export const extractZipBuffer = async (zipBuffer, destDir) => {
         const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
         const compressed = buf.subarray(dataStart, dataStart + compressedSize);
 
+        /** @type {Buffer} */
         let content;
         if (method === 0) {
             content = compressed;
         } else if (method === 8) {
-            content = zlib.inflateRawSync(compressed);
+            try {
+                content = zlib.inflateRawSync(compressed, { maxOutputLength: maxEntryBytes });
+            } catch (err) {
+                if (err && typeof err === "object" && "code" in err && err.code === "ERR_BUFFER_TOO_LARGE") {
+                    throw new Error(`ZIP entry exceeds maximum uncompressed size (${entryName})`);
+                }
+                throw err;
+            }
         } else {
             throw new Error(`Unsupported ZIP compression method ${method} for ${entryName}`);
+        }
+
+        if (content.length > maxEntryBytes) {
+            throw new Error(`ZIP entry exceeds maximum uncompressed size (${entryName})`);
+        }
+        totalBytes += content.length;
+        if (totalBytes > maxTotalBytes) {
+            throw new Error(`ZIP archive exceeds maximum uncompressed size (${maxTotalBytes} bytes)`);
         }
 
         await fsp.mkdir(path.dirname(outPath), { recursive: true });

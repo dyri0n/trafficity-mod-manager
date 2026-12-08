@@ -278,7 +278,7 @@ export const createMeasuringGridController = (game, configApi) => {
         container.querySelector("#tmod-grid-plus")?.addEventListener("click", () => { stepPreset(1); });
 
         if (typeof configApi.addOverlay === "function") {
-            configApi.addOverlay("measuring-grid", container);
+            configApi.addOverlay("measuring-grid", container, { dock: true });
         } else {
             document.body.appendChild(container);
         }
@@ -308,7 +308,7 @@ export default function setupMeasuringGrid(mods, game) {
     const controller = createMeasuringGridController(game, {
         getConfig: (id) => mods.getConfig(id),
         setConfig: (id, cfg) => mods.setConfig(id, cfg),
-        addOverlay: (id, content) => mods.addOverlay(id, content),
+        addOverlay: (id, content, options) => mods.addOverlay(id, content, options),
     });
 
     controller.installSnapHook();

@@ -15,7 +15,7 @@ const buildTestZip = (entries) => {
     const centralChunks = [];
     let offset = 0;
 
-    for (const { name, data, deflate = false } of entries) {
+    for (const { name, data, deflate = false, externalAttrs = 0 } of entries) {
         const nameBuf = Buffer.from(name, "utf-8");
         const rawBuf = Buffer.from(data, "utf-8");
         const payload = deflate ? zlib.deflateRawSync(rawBuf) : rawBuf;
@@ -39,6 +39,7 @@ const buildTestZip = (entries) => {
         central.writeUInt32LE(payload.length, 20);
         central.writeUInt32LE(rawBuf.length, 24);
         central.writeUInt16LE(nameBuf.length, 28);
+        central.writeUInt32LE(externalAttrs >>> 0, 38);
         central.writeUInt32LE(offset, 42);
 
         centralChunks.push(central, nameBuf);
@@ -56,11 +57,24 @@ const buildTestZip = (entries) => {
     return Buffer.concat([...localChunks, centralBuf, eocd]);
 };
 
-test("extractZipBuffer blocks path traversal entries", async () => {
+test("extractZipBuffer blocks path traversal entries, symlinks, and zip bombs", async () => {
     const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), "tmod-zip-sec-"));
     try {
         const badZip = buildTestZip([{ name: "../../evil.txt", data: "nope" }]);
         await assert.rejects(() => extractZipBuffer(badZip, tmp), /Blocked unsafe ZIP entry path/);
+
+        const symlinkZip = buildTestZip([{ name: "link.txt", data: "/etc/passwd", externalAttrs: 0o120777 << 16 }]);
+        await assert.rejects(() => extractZipBuffer(symlinkZip, tmp), /Blocked symlink ZIP entry/);
+
+        const bombZip = buildTestZip([{ name: "big.js", data: "A".repeat(4096), deflate: true }]);
+        await assert.rejects(() => extractZipBuffer(bombZip, tmp, { maxEntryBytes: 1024 }), /exceeds maximum uncompressed size/);
+
+        const manyEntriesZip = buildTestZip([
+            { name: "a.txt", data: "1" },
+            { name: "b.txt", data: "2" },
+            { name: "c.txt", data: "3" },
+        ]);
+        await assert.rejects(() => extractZipBuffer(manyEntriesZip, tmp, { maxEntries: 2 }), /exceeds maximum entry count/);
     } finally {
         await fsp.rm(tmp, { recursive: true, force: true });
     }

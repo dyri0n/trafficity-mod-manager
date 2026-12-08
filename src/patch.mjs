@@ -148,8 +148,37 @@ export const patchMainSource = (source) => {
     }
 
     const ipcBlock = `${MARKER}
+const asarFs = (() => {
+    try {
+        return require("original-fs");
+    } catch {
+        return require("node:fs");
+    }
+})();
 const { resolveModsDir, installMainCrashHandlers } = require("./mod-api.cjs");
 installMainCrashHandlers({ app: typeof app !== "undefined" ? app : null, getPlayerSavesDir });
+const initialAsarPath = (() => {
+    try {
+        if (typeof app !== "undefined" && typeof app.getAppPath === "function") {
+            const appPath = app.getAppPath();
+            if (typeof appPath === "string" && appPath.endsWith(".asar")) return appPath;
+        }
+        if (process && typeof process.resourcesPath === "string") {
+            const candidate = require("node:path").join(process.resourcesPath, "app.asar");
+            if (asarFs.existsSync(candidate)) return candidate;
+        }
+    } catch {}
+    return null;
+})();
+const initialAsarStat = (() => {
+    if (!initialAsarPath) return null;
+    try {
+        const st = asarFs.statSync(initialAsarPath);
+        return { mtimeMs: st.mtimeMs, size: st.size };
+    } catch {
+        return null;
+    }
+})();
 const toWineHostPath = (winPath) => {
     if (/^[a-zA-Z]:[\\\\/]/.test(winPath)) {
         const drive = winPath[0].toLowerCase();
@@ -186,6 +215,19 @@ ipcMain.handle("open-mods-folder", async () => {
     };
 });
 ipcMain.on("reload-game", () => {
+    if (initialAsarPath && initialAsarStat !== null && typeof app !== "undefined" && typeof app.relaunch === "function") {
+        try {
+            const st = asarFs.statSync(initialAsarPath);
+            if (st.mtimeMs !== initialAsarStat.mtimeMs || st.size !== initialAsarStat.size) {
+                if (typeof app.releaseSingleInstanceLock === "function") {
+                    app.releaseSingleInstanceLock();
+                }
+                app.relaunch();
+                app.exit(0);
+                return;
+            }
+        } catch {}
+    }
     if (mainWindow && !mainWindow.isDestroyed()) {
         if (prodServer && prodServer.url) {
             mainWindow.loadURL(prodServer.url + "/?t=" + Date.now());
@@ -354,6 +396,19 @@ export const applyPatchesToExtractedDir = async (extractedDir) => {
     await fsp.copyFile(modApiSrc, path.join(extractedDir, "electron", "mod-api.cjs"));
     await fsp.copyFile(tomlSrc, path.join(extractedDir, "electron", "toml.cjs"));
     await fsp.copyFile(loaderSrc, path.join(extractedDir, "electron", "mod-loader.js"));
+
+    try {
+        const pkg = JSON.parse(await fsp.readFile(path.join(PROJECT_ROOT, "package.json"), "utf-8"));
+        if (pkg && typeof pkg.version === "string" && pkg.version.trim()) {
+            await fsp.writeFile(
+                path.join(extractedDir, "electron", "modloader-version.json"),
+                JSON.stringify({ version: pkg.version.trim() }) + "\n",
+                "utf-8",
+            );
+        }
+    } catch {
+        // Non-fatal if package.json cannot be read.
+    }
 
     /** @type {Array<[string, (source: string) => string]>} */
     const targets = [
