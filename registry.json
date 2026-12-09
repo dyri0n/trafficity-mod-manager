@@ -76,11 +76,11 @@
   {
     "id": "maipulation-mod",
     "name": "Manipulation Mod",
-    "version": "1.5.5",
+    "version": "1.5.6",
     "modloaderVersion": "1.4.3",
     "author": "artgey",
     "description": "Alt+M: cheats, vehicle reset, simulation speed, quiet asphalt, safer lane use, traffic light phases, lane signs and facility-linked service access.",
-    "downloadUrl": "https://github.com/artgey/trafficity-mod-manager/releases/download/manipulation-mod-v1.5.5/manipulation-mod-v1.5.5.zip",
-    "sha256": "8662d5222f7e92ae5a47261dde806c447de0dc66a422cb1d71f96d88543e3444"
+    "downloadUrl": "https://github.com/artgey/trafficity-mod-manager/releases/download/manipulation-mod-v1.5.6/manipulation-mod-v1.5.6.zip",
+    "sha256": "a22d4aa301363410a487940b3daaa3c8f2f8c8002e887120ea920d339ffa965b"
   }
 ]
