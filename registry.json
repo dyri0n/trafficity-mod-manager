@@ -82,5 +82,15 @@
     "description": "Alt+M: cheats, vehicle reset, simulation speed, quiet asphalt, safer lane use, traffic light phases, lane signs and facility-linked service access.",
     "downloadUrl": "https://github.com/artgey/trafficity-mod-manager/releases/download/manipulation-mod-v1.5.5/manipulation-mod-v1.5.5.zip",
     "sha256": "8662d5222f7e92ae5a47261dde806c447de0dc66a422cb1d71f96d88543e3444"
-  }
+  },
+  {
+    "id": "expanded-roads",
+    "name": "Expanded Roads",
+    "version": "1.0.0",
+    "modloaderVersion": "1.4.6",
+    "author": "Freddy2351",
+    "description": "New road variations, stop signs, right on red, yellow flashing turn lights, and more!",
+    "downloadUrl": "https://github.com/masterpwrpuf/trafficity-mod-manager/releases/download/v1.4.6-beta.1/expanded-roads.zip",
+    "sha256": "6193121e6c965a1ff4c0557b2d05d1d8fbd82443c6b24e28456faf585ffb988c"
+  }  
 ]
