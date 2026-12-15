@@ -30,6 +30,8 @@ qt_add_executable(trafficity-mod-manager
 
 if(WIN32)
     target_sources(trafficity-mod-manager PRIVATE app.rc)
+elseif(UNIX AND NOT APPLE)
+    target_compile_options(trafficity-mod-manager PRIVATE -mno-direct-extern-access)
 endif()
 
 target_compile_definitions(trafficity-mod-manager PRIVATE TMOD_VERSION="${TMOD_VERSION}")

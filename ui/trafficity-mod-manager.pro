@@ -17,4 +17,5 @@ HEADERS += \
 
 RESOURCES += qml.qrc
 
+linux: QMAKE_CXXFLAGS += -mno-direct-extern-access
 win32: RC_ICONS = $$PWD/../assets/logo.ico

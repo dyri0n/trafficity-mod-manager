@@ -122,8 +122,8 @@ jobs:
       - name: Stage portable Linux bundle
         run: |
           STAGE="trafficity-mod-manager-linux-x64"
-          mkdir -p "$STAGE/bin" "$STAGE/examples"
-          cp bin/trafficity-mod-manager "$STAGE/bin/"
+          mkdir -p "$STAGE/examples"
+          cp bin/trafficity-mod-manager "$STAGE/"
           cp -r src runtime types docs node_modules "$STAGE/"
           cp package.json package-lock.json registry.json README.md MODDING.md GAME_BINDINGS.md "$STAGE/"
           BUNDLE_VER="${{ needs.verify.outputs.bundle_version }}" node -e '
@@ -140,7 +140,7 @@ jobs:
             mkdir -p "$STAGE/examples/$name"
             (cd "$dir" && tar --exclude="*.test.mjs" -cf - .) | (cd "$STAGE/examples/$name" && tar -xf -)
           done
-          chmod +x "$STAGE/bin/trafficity-mod-manager"
+          chmod +x "$STAGE/trafficity-mod-manager"
           tar -czf trafficity-mod-manager-linux-x64.tar.gz "$STAGE"
           zip -r trafficity-mod-manager-linux-x64.zip "$STAGE"
 
@@ -196,8 +196,8 @@ jobs:
         shell: pwsh
         run: |
           $stage = "trafficity-mod-manager-windows-x64"
-          New-Item -ItemType Directory -Force -Path "$stage\bin", "$stage\examples" | Out-Null
-          Copy-Item bin\* "$stage\bin\" -Recurse -Force
+          New-Item -ItemType Directory -Force -Path "$stage\examples" | Out-Null
+          Copy-Item bin\* "$stage\" -Recurse -Force
           foreach ($d in @("src", "runtime", "types", "docs", "node_modules")) {
             Copy-Item $d "$stage\$d" -Recurse -Force
           }
