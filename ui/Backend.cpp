@@ -1286,7 +1286,9 @@ void Backend::createDesktopShortcut() {
         s.replace(QLatin1Char('\''), QStringLiteral("''"));
         return s;
     };
-    const QString exePath = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
+    const QString rootLauncher = QDir(m_repoRoot).filePath(QStringLiteral("trafficity-mod-manager.exe"));
+    const QString exePath = QDir::toNativeSeparators(
+        QFile::exists(rootLauncher) ? rootLauncher : QCoreApplication::applicationFilePath());
     const QString workDir = QDir::toNativeSeparators(m_repoRoot);
     const QString lnkPath = QDir::toNativeSeparators(QDir(desktopDir).filePath(QStringLiteral("Trafficity Mod Manager.lnk")));
 

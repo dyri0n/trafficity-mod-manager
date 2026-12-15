@@ -191,13 +191,20 @@ jobs:
           Copy-Item $exe.FullName -Destination "bin/trafficity-mod-manager.exe" -Force
           windeployqt --qmldir ui --no-translations bin/trafficity-mod-manager.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location ui/build
+          rc /nologo /fo launcher.res ../app.rc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cl /nologo /O2 /MT /W4 /DUNICODE /D_UNICODE ../win-launcher.c launcher.res /Fe:win-launcher.exe /link /SUBSYSTEM:WINDOWS user32.lib
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
 
       - name: Stage portable Windows bundle
         shell: pwsh
         run: |
           $stage = "trafficity-mod-manager-windows-x64"
-          New-Item -ItemType Directory -Force -Path "$stage\examples" | Out-Null
-          Copy-Item bin\* "$stage\" -Recurse -Force
+          New-Item -ItemType Directory -Force -Path "$stage\bin", "$stage\examples" | Out-Null
+          Copy-Item ui\build\win-launcher.exe "$stage\trafficity-mod-manager.exe" -Force
+          Copy-Item bin\* "$stage\bin\" -Recurse -Force
           foreach ($d in @("src", "runtime", "types", "docs", "node_modules")) {
             Copy-Item $d "$stage\$d" -Recurse -Force
           }

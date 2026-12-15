@@ -1,4 +1,4 @@
-QT += quick quickcontrols2
+QT += quick quickcontrols2 network
 CONFIG += c++17
 
 TMOD_VERSION = $$system("node -p \"require('../package.json').version\"")

@@ -17,6 +17,7 @@
     "pack-mod": "node src/mod-tools.mjs --pack",
     "health": "node src/health.mjs",
     "check-update": "node src/updater.mjs --check",
+    "download-release": "node src/download-release.mjs",
     "catalog-modules": "node src/module-catalog.mjs",
     "diff-update": "node src/module-catalog.mjs --diff",
     "dev-console": "node src/dev-bridge-cli.mjs --logs",
