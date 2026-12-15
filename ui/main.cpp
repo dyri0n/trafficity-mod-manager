@@ -4,6 +4,8 @@
 #include <QFile>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QLocalServer>
+#include <QLocalSocket>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
@@ -11,6 +13,7 @@
 #include <QSize>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <QWindow>
 
 #include "Backend.h"
 
@@ -175,6 +178,29 @@ int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("Trafficity Mod Manager"));
     app.setDesktopFileName(QStringLiteral("trafficity-mod-manager"));
+
+    // Enforce single instance: if already running, ask the existing window to raise and exit.
+    QString userKey = QString::fromLocal8Bit(qgetenv("USER"));
+    if (userKey.isEmpty()) userKey = QString::fromLocal8Bit(qgetenv("USERNAME"));
+    const QString serverName = userKey.isEmpty()
+        ? QStringLiteral("trafficity-mod-manager-instance")
+        : QStringLiteral("trafficity-mod-manager-instance-%1").arg(userKey);
+
+    {
+        QLocalSocket probe;
+        probe.connectToServer(serverName, QIODevice::WriteOnly);
+        if (probe.waitForConnected(250)) {
+            probe.write("RAISE\n");
+            probe.waitForBytesWritten(500);
+            probe.disconnectFromServer();
+            return 0;
+        }
+    }
+
+    QLocalServer instanceServer;
+    QLocalServer::removeServer(serverName);
+    instanceServer.listen(serverName);
+
     QIcon appIcon;
     appIcon.addFile(QStringLiteral(":/icons/logo128.png"), QSize(128, 128));
     appIcon.addFile(QStringLiteral(":/icons/logo256.png"), QSize(256, 256));
@@ -185,6 +211,24 @@ int main(int argc, char *argv[]) {
     Backend backend;
 
     QQmlApplicationEngine engine;
+    QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&instanceServer, &engine]() {
+        while (QLocalSocket *client = instanceServer.nextPendingConnection()) {
+            client->readAll();
+            client->disconnectFromServer();
+            client->deleteLater();
+        }
+        for (QObject *obj : engine.rootObjects()) {
+            if (auto *win = qobject_cast<QWindow *>(obj)) {
+                if (win->windowState() & Qt::WindowMinimized) {
+                    win->showNormal();
+                }
+                win->show();
+                win->raise();
+                win->requestActivate();
+                break;
+            }
+        }
+    });
     engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
     const QUrl url(QStringLiteral("qrc:/Main.qml"));
     QObject::connect(

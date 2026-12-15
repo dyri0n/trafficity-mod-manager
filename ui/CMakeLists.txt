@@ -19,7 +19,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Quick QuickControls2)
+find_package(Qt6 REQUIRED COMPONENTS Quick QuickControls2 Network)
 
 qt_add_executable(trafficity-mod-manager
     main.cpp
@@ -35,4 +35,4 @@ elseif(UNIX AND NOT APPLE)
 endif()
 
 target_compile_definitions(trafficity-mod-manager PRIVATE TMOD_VERSION="${TMOD_VERSION}")
-target_link_libraries(trafficity-mod-manager PRIVATE Qt6::Quick Qt6::QuickControls2)
+target_link_libraries(trafficity-mod-manager PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network)
