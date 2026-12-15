@@ -16,3 +16,5 @@ HEADERS += \
     Backend.h
 
 RESOURCES += qml.qrc
+
+win32: RC_ICONS = $$PWD/../assets/logo.ico

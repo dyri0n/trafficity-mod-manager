@@ -3,10 +3,12 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QSettings>
+#include <QSize>
 #include <QTemporaryDir>
 #include <QTimer>
 
@@ -74,6 +76,17 @@ static int runSelfTest(int argc, char *argv[]) {
     if (!findMod(QStringLiteral("self-mod-fork")).isEmpty()) {
         qWarning("Self-test failed: removeMod did not remove fork");
         return 6;
+    }
+
+    backend.toggleMod(QStringLiteral("self-mod"), true);
+    if (!findMod(QStringLiteral("self-mod")).value(QStringLiteral("enabled")).toBool()) {
+        qWarning("Self-test failed: toggleMod(true) did not enable mod");
+        return 15;
+    }
+    backend.toggleMod(QStringLiteral("self-mod"), false);
+    if (findMod(QStringLiteral("self-mod")).value(QStringLiteral("enabled")).toBool()) {
+        qWarning("Self-test failed: toggleMod(false) did not disable mod");
+        return 16;
     }
 
     // Semver & mod update detection checks
@@ -161,6 +174,12 @@ int main(int argc, char *argv[]) {
 
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("Trafficity Mod Manager"));
+    app.setDesktopFileName(QStringLiteral("trafficity-mod-manager"));
+    QIcon appIcon;
+    appIcon.addFile(QStringLiteral(":/icons/logo128.png"), QSize(128, 128));
+    appIcon.addFile(QStringLiteral(":/icons/logo256.png"), QSize(256, 256));
+    appIcon.addFile(QStringLiteral(":/icons/logo512.png"), QSize(512, 512));
+    app.setWindowIcon(appIcon);
     QQuickStyle::setStyle(QStringLiteral("Basic"));
 
     Backend backend;

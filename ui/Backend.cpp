@@ -12,13 +12,70 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QUrl>
+
+#if defined(Q_OS_LINUX)
+static void ensureNodeInPath() {
+    QStringList parts = QString::fromLocal8Bit(qgetenv("PATH")).split(QLatin1Char(':'), Qt::SkipEmptyParts);
+    auto appendIfDir = [&](const QString &dir) {
+        if (!dir.isEmpty() && QDir(dir).exists() && !parts.contains(dir)) {
+            parts.append(dir);
+        }
+    };
+    const QString home = QDir::homePath();
+    appendIfDir(QStringLiteral("/usr/local/bin"));
+    appendIfDir(home + QStringLiteral("/.local/bin"));
+    appendIfDir(home + QStringLiteral("/.volta/bin"));
+    appendIfDir(home + QStringLiteral("/.local/share/mise/shims"));
+    appendIfDir(home + QStringLiteral("/.asdf/shims"));
+    appendIfDir(home + QStringLiteral("/.local/share/fnm/aliases/default/bin"));
+    appendIfDir(home + QStringLiteral("/.fnm/aliases/default/bin"));
+
+    if (QStandardPaths::findExecutable(QStringLiteral("node"), parts).isEmpty()) {
+        QDir nvmDir(home + QStringLiteral("/.nvm/versions/node"));
+        if (nvmDir.exists()) {
+            const QStringList versions = nvmDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::Reversed);
+            for (const QString &v : versions) {
+                const QString binDir = nvmDir.filePath(v + QStringLiteral("/bin"));
+                if (QFile::exists(binDir + QStringLiteral("/node"))) {
+                    appendIfDir(binDir);
+                    break;
+                }
+            }
+        }
+    }
+    if (QStandardPaths::findExecutable(QStringLiteral("node"), parts).isEmpty()) {
+        const QStringList fnmRoots = {
+            home + QStringLiteral("/.local/share/fnm/node-versions"),
+            home + QStringLiteral("/.fnm/node-versions"),
+        };
+        for (const QString &root : fnmRoots) {
+            QDir fnmDir(root);
+            if (!fnmDir.exists()) continue;
+            const QStringList versions = fnmDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::Reversed);
+            for (const QString &v : versions) {
+                const QString binDir = fnmDir.filePath(v + QStringLiteral("/installation/bin"));
+                if (QFile::exists(binDir + QStringLiteral("/node"))) {
+                    appendIfDir(binDir);
+                    break;
+                }
+            }
+            if (!QStandardPaths::findExecutable(QStringLiteral("node"), parts).isEmpty()) break;
+        }
+    }
+    qputenv("PATH", parts.join(QLatin1Char(':')).toLocal8Bit());
+}
+#endif
 
 Backend::Backend(QObject *parent)
     : QObject(parent)
     , m_repoRoot(findRepoRoot())
     , m_modsWatcher(new QFileSystemWatcher(this))
     , m_modsWatchTimer(new QTimer(this)) {
+#if defined(Q_OS_LINUX)
+    ensureNodeInPath();
+#endif
     m_modsWatchTimer->setSingleShot(true);
     m_modsWatchTimer->setInterval(250);
     connect(m_modsWatchTimer, &QTimer::timeout, this, &Backend::loadModsFromDisk);
@@ -34,10 +91,11 @@ Backend::Backend(QObject *parent)
     }
     QSettings appSettings(QStringLiteral("TrafficityModManager"), QStringLiteral("TrafficityModManager"));
     m_autoUpdateCheckEnabled = appSettings.value(QStringLiteral("autoUpdateCheckEnabled"), false).toBool();
-    m_betaUpdatesEnabled = appSettings.value(QStringLiteral("betaUpdatesEnabled"), m_modloaderVersion.contains(QLatin1Char('-'))).toBool();
+    m_betaUpdatesEnabled = appSettings.value(QStringLiteral("betaUpdatesEnabled"), false).toBool();
     m_gameDir = appSettings.value(QStringLiteral("gameDir")).toString().trimmed();
 
     refresh();
+    syncBetaUpdatesToModsConfig();
     if (m_autoUpdateCheckEnabled) {
         checkForUpdate();
     }
@@ -427,7 +485,21 @@ void Backend::toggleMod(const QString &modId, bool enabled) {
         outFile.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
         outFile.close();
         appendLog(QStringLiteral("%1 %2").arg(enabled ? QStringLiteral("Enabled") : QStringLiteral("Disabled"), modId));
-        loadModsFromDisk();
+        bool updatedInPlace = false;
+        for (int i = 0; i < m_mods.size(); ++i) {
+            QVariantMap item = m_mods[i].toMap();
+            if (item.value(QStringLiteral("id")).toString() == modId) {
+                item[QStringLiteral("enabled")] = enabled;
+                m_mods[i] = item;
+                updatedInPlace = true;
+                break;
+            }
+        }
+        if (updatedInPlace) {
+            emit modsChanged();
+        } else {
+            loadModsFromDisk();
+        }
     } else {
         appendLog(QStringLiteral("Failed to write %1").arg(cfgPath));
     }
@@ -982,6 +1054,38 @@ void Backend::setAutoUpdateCheckEnabled(bool enabled) {
     }
 }
 
+void Backend::syncBetaUpdatesToModsConfig() const {
+    if (m_modsDir.isEmpty()) {
+        return;
+    }
+    const QString cfgPath = configFilePath();
+    QJsonObject root;
+    QFile inFile(cfgPath);
+    if (inFile.open(QIODevice::ReadOnly)) {
+        const QJsonDocument doc = QJsonDocument::fromJson(inFile.readAll());
+        if (doc.isObject()) {
+            root = doc.object();
+        }
+        inFile.close();
+    }
+    if (root.contains(QStringLiteral("betaUpdates")) && root.value(QStringLiteral("betaUpdates")).toBool() == m_betaUpdatesEnabled) {
+        return;
+    }
+    if (!root.contains(QStringLiteral("enabled"))) {
+        root[QStringLiteral("enabled")] = QJsonObject();
+    }
+    if (!root.contains(QStringLiteral("configs"))) {
+        root[QStringLiteral("configs")] = QJsonObject();
+    }
+    root[QStringLiteral("betaUpdates")] = m_betaUpdatesEnabled;
+    QDir().mkpath(QFileInfo(cfgPath).absolutePath());
+    QFile outFile(cfgPath);
+    if (outFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        outFile.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+        outFile.close();
+    }
+}
+
 void Backend::setBetaUpdatesEnabled(bool enabled) {
     if (m_betaUpdatesEnabled == enabled) {
         return;
@@ -989,6 +1093,7 @@ void Backend::setBetaUpdatesEnabled(bool enabled) {
     m_betaUpdatesEnabled = enabled;
     QSettings appSettings(QStringLiteral("TrafficityModManager"), QStringLiteral("TrafficityModManager"));
     appSettings.setValue(QStringLiteral("betaUpdatesEnabled"), enabled);
+    syncBetaUpdatesToModsConfig();
     emit updateChanged();
     checkForUpdate();
 }
@@ -1091,4 +1196,126 @@ void Backend::saveWindowGeometry(int width, int height, bool maximized) {
     appSettings.setValue(QStringLiteral("windowWidth"), qMax(960, width));
     appSettings.setValue(QStringLiteral("windowHeight"), qMax(500, height));
     appSettings.setValue(QStringLiteral("windowMaximized"), maximized);
+}
+
+void Backend::createDesktopShortcut() {
+    const QString desktopDir = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation);
+    if (desktopDir.isEmpty()) {
+        appendLog(QStringLiteral("Could not locate Desktop directory."));
+        return;
+    }
+    QDir().mkpath(desktopDir);
+
+#if defined(Q_OS_LINUX)
+    QString dataDir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    if (dataDir.isEmpty()) {
+        dataDir = QDir::homePath() + QStringLiteral("/.local/share");
+    }
+
+    QString iconPath = QStringLiteral("trafficity-mod-manager");
+    const QList<QPair<QString, QString>> iconSizes = {
+        { QStringLiteral(":/icons/logo128.png"), QStringLiteral("128x128") },
+        { QStringLiteral(":/icons/logo256.png"), QStringLiteral("256x256") },
+        { QStringLiteral(":/icons/logo512.png"), QStringLiteral("512x512") },
+    };
+    for (const auto &entry : iconSizes) {
+        const QString iconDir = QDir(dataDir).filePath(QStringLiteral("icons/hicolor/%1/apps").arg(entry.second));
+        QDir().mkpath(iconDir);
+        const QString dstIcon = QDir(iconDir).filePath(QStringLiteral("trafficity-mod-manager.png"));
+        QFile::remove(dstIcon);
+        if (QFile::copy(entry.first, dstIcon)) {
+            QFile::setPermissions(dstIcon,
+                                  QFileDevice::ReadOwner | QFileDevice::WriteOwner |
+                                  QFileDevice::ReadGroup | QFileDevice::ReadOther);
+            if (entry.second == QStringLiteral("256x256")) {
+                iconPath = dstIcon;
+            }
+        }
+    }
+
+    const QString execTarget = QCoreApplication::applicationFilePath();
+    QString escapedExec = execTarget;
+    escapedExec.replace(QLatin1Char('\\'), QStringLiteral("\\\\"));
+    escapedExec.replace(QLatin1Char('"'), QStringLiteral("\\\""));
+
+    const QString desktopEntry = QStringLiteral(
+        "[Desktop Entry]\n"
+        "Type=Application\n"
+        "Version=1.0\n"
+        "Name=Trafficity Mod Manager\n"
+        "Comment=Mod manager and ASAR patcher for Trafficity\n"
+        "Exec=\"%1\"\n"
+        "Path=%2\n"
+        "Icon=%3\n"
+        "Terminal=false\n"
+        "Categories=Game;Utility;\n"
+        "StartupWMClass=trafficity-mod-manager\n")
+        .arg(escapedExec, m_repoRoot, iconPath);
+
+    const QString desktopFilePath = QDir(desktopDir).filePath(QStringLiteral("trafficity-mod-manager.desktop"));
+    QFile desktopFile(desktopFilePath);
+    if (!desktopFile.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+        appendLog(QStringLiteral("Failed to write desktop shortcut: %1").arg(desktopFilePath));
+        return;
+    }
+    desktopFile.write(desktopEntry.toUtf8());
+    desktopFile.close();
+    desktopFile.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner |
+                               QFileDevice::ReadGroup | QFileDevice::ExeGroup |
+                               QFileDevice::ReadOther | QFileDevice::ExeOther);
+
+    // Also install into ~/.local/share/applications so app launchers & Wayland docks pick up the icon.
+    const QString appsDir = QDir(dataDir).filePath(QStringLiteral("applications"));
+    QDir().mkpath(appsDir);
+    const QString appMenuPath = QDir(appsDir).filePath(QStringLiteral("trafficity-mod-manager.desktop"));
+    QFile appMenuFile(appMenuPath);
+    if (appMenuFile.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+        appMenuFile.write(desktopEntry.toUtf8());
+        appMenuFile.close();
+        appMenuFile.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner |
+                                   QFileDevice::ReadGroup | QFileDevice::ReadOther);
+    }
+
+    // Best-effort GNOME desktop trust flag so the shortcut launches without an extra prompt.
+    QProcess::startDetached(QStringLiteral("gio"),
+                            { QStringLiteral("set"), desktopFilePath, QStringLiteral("metadata::trusted"), QStringLiteral("true") });
+
+    appendLog(QStringLiteral("Created desktop shortcut: %1").arg(desktopFilePath));
+#elif defined(Q_OS_WIN)
+    auto psEscape = [](QString s) {
+        s.replace(QLatin1Char('\''), QStringLiteral("''"));
+        return s;
+    };
+    const QString exePath = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
+    const QString workDir = QDir::toNativeSeparators(m_repoRoot);
+    const QString lnkPath = QDir::toNativeSeparators(QDir(desktopDir).filePath(QStringLiteral("Trafficity Mod Manager.lnk")));
+
+    const QString script = QStringLiteral(
+        "$ws = New-Object -ComObject WScript.Shell; "
+        "$s = $ws.CreateShortcut('%1'); "
+        "$s.TargetPath = '%2'; "
+        "$s.WorkingDirectory = '%3'; "
+        "$s.IconLocation = '%2,0'; "
+        "$s.Description = 'Mod manager and ASAR patcher for Trafficity'; "
+        "$s.Save();")
+        .arg(psEscape(lnkPath), psEscape(exePath), psEscape(workDir));
+
+    QProcess proc;
+    proc.start(QStringLiteral("powershell.exe"),
+               { QStringLiteral("-NoProfile"),
+                 QStringLiteral("-NonInteractive"),
+                 QStringLiteral("-ExecutionPolicy"),
+                 QStringLiteral("Bypass"),
+                 QStringLiteral("-Command"),
+                 script });
+    if (!proc.waitForFinished(10000) || proc.exitCode() != 0) {
+        const QString err = QString::fromUtf8(proc.readAllStandardError()).trimmed();
+        appendLog(QStringLiteral("Failed to create desktop shortcut: %1")
+                      .arg(err.isEmpty() ? proc.errorString() : err));
+        return;
+    }
+    appendLog(QStringLiteral("Created desktop shortcut: %1").arg(lnkPath));
+#else
+    appendLog(QStringLiteral("Desktop shortcuts are only supported on Linux and Windows."));
+#endif
 }

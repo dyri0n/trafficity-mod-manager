@@ -110,6 +110,7 @@ public:
     Q_INVOKABLE void openApiDocs();
     Q_INVOKABLE void openModdingGuide();
     Q_INVOKABLE void openGame();
+    Q_INVOKABLE void createDesktopShortcut();
     Q_INVOKABLE void clearLog();
     Q_INVOKABLE QVariantMap loadWindowGeometry() const;
     Q_INVOKABLE void saveWindowGeometry(int width, int height, bool maximized);
@@ -128,6 +129,7 @@ signals:
 private:
     QString findRepoRoot() const;
     QString configFilePath() const;
+    void syncBetaUpdatesToModsConfig() const;
     void appendLog(const QString &line);
     void runPatcherArgs(const QStringList &args, bool isStatusQuery);
     void runNodeAsync(const QStringList &args, const std::function<void(int, const QByteArray &)> &onDone);

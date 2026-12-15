@@ -28,5 +28,9 @@ qt_add_executable(trafficity-mod-manager
     qml.qrc
 )
 
+if(WIN32)
+    target_sources(trafficity-mod-manager PRIVATE app.rc)
+endif()
+
 target_compile_definitions(trafficity-mod-manager PRIVATE TMOD_VERSION="${TMOD_VERSION}")
 target_link_libraries(trafficity-mod-manager PRIVATE Qt6::Quick Qt6::QuickControls2)
