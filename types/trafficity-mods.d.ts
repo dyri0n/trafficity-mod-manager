@@ -697,7 +697,7 @@ declare global {
     interface TrafficityIntersectionRecord {
         id: number;
         phaseIds: number[];
-        phases: Record<number, { id: number; durationSeconds: number; laneEndsWithGreenLight: number[] }>;
+        phases: Record<number, { id: number; durationSeconds: number; laneEndsWithGreenLight: number[]; allowedTurns?: Record<string, number[]> }>;
         roadEnds: Array<{
             laneEnds: Array<{
                 lanePointLocator: { laneSectionId: number; pointIndex: number };
@@ -794,6 +794,13 @@ declare global {
         };
         INTERSECTION_SVG: {
             IntersectionSVG: unknown;
+        };
+        INTERSECTION_SHAPE_SVG: {
+            getIntersectionShapeSVGPolygon(roadEnds: unknown[], padding: number, fill: string): { points: string; fill: string };
+        };
+        LANE_PATH_SVG: {
+            generateLanePathSVGPolygon(points: unknown[], fill: string, width: number): { points: string; fill: string };
+            generateDashedLanePathSVGPolygons(points: unknown[], fill: string, width: number, dash: number, gap: number): Array<{ points: string; fill: string }>;
         };
         REACT: {
             useState: <T>(init: T | (() => T)) => [T, (next: T | ((prev: T) => T)) => void];
@@ -1193,12 +1200,10 @@ declare global {
             wrapperFactory: (
                 orig: (
                     gameState: TrafficityGameState,
-                    history: TrafficityUndoHistory,
                     deps?: Record<string, unknown>,
                 ) => string,
             ) => (
                 gameState: TrafficityGameState,
-                history: TrafficityUndoHistory,
                 deps?: Record<string, unknown>,
             ) => string,
         ): () => void;

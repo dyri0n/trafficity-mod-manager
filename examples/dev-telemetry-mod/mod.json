@@ -4,6 +4,6 @@
   "version": "1.0.0",
   "modloaderVersion": "1.4.7",
   "author": "Trafficity Mod Manager",
-  "description": "Displays exact satisfaction sub-scores (current, target, velocity/delta, and color-coded bars) inside the clicked BuildingViewPanel. Disabled by default.",
+  "description": "Displays exact satisfaction sub-scores inside BuildingViewPanel and a toggleable (Alt+P) Pollution-view cell overlay. Disabled by default.",
   "entry": "mod.js"
 }

@@ -70,12 +70,24 @@ export default function setupToolbeltHotkeys(modApi, game) {
         return typeof val === "string" && val.trim() ? val.trim() : fallback;
     };
 
+    /** @param {string} combo */
+    const shortKeyLabel = (combo) => combo
+        .replace(/^Shift\+/i, "⇧")
+        .replace(/^Ctrl\+/i, "⌃")
+        .replace(/^Alt\+/i, "⌥")
+        .replace(/Delete/i, "Del")
+        .replace(/Backspace/i, "Bksp")
+        .replace(/^([a-z])$/, (_, ch) => ch.toUpperCase());
+
+    const rectDeleteHint = `${shortKeyLabel(keyFor("toggleDelete", "q"))}/${shortKeyLabel(keyFor("rectDelete", "Delete"))}`;
+    const trafficEraserHint = shortKeyLabel(keyFor("trafficEraser", "Shift+Delete"));
+
     game.watchToolbelt((toolbeltSlots) => {
         toolbeltSlots.slice(0, 10).forEach((slotButton, slotIndex) => {
             game.addSlotBadge(slotButton, slotIndex === 9 ? "0" : String(slotIndex + 1));
         });
-        game.addButtonHint("rectangle-delete", "Q/Del");
-        game.addButtonHint("traffic-eraser", "⇧Del");
+        game.addButtonHint("rectangle-delete", rectDeleteHint);
+        game.addButtonHint("traffic-eraser", trafficEraserHint);
     });
 
     /**

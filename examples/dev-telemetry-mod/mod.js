@@ -50,7 +50,7 @@ export const formatVelocity = (velocity, decimals = 1) => {
     const pct = velocity * 100;
     if (Math.abs(pct) < 0.05) return "0.0%/s";
     const arrow = pct > 0 ? "▲" : "▼";
-    return `${arrow}${Math.abs(pct).toFixed(decimals)}%`;
+    return `${arrow}${Math.abs(pct).toFixed(decimals)}%/s`;
 };
 
 /**
@@ -191,10 +191,10 @@ export default function setupDevTelemetry(mods, game) {
     let canvas = null;
     /** @type {number | null} */
     let rafId = null;
+    let lastDrawKey = "";
+    let pollutionDirty = true;
 
     const ensureCanvas = () => {
-        const host = document.getElementById("pixi") || document.body;
-        if (!host) return null;
         if (!canvas) {
             canvas = document.createElement("canvas");
             canvas.id = "tmod-dev-telemetry-pollution-canvas";
@@ -203,9 +203,17 @@ export default function setupDevTelemetry(mods, game) {
             canvas.style.width = "100%";
             canvas.style.height = "100%";
             canvas.style.pointerEvents = "none";
+            if (typeof mods.addOverlay === "function") {
+                mods.addOverlay("dev-telemetry-pollution", canvas, { slot: "map" });
+                return canvas;
+            }
         }
-        if (canvas.parentElement !== host) {
-            host.appendChild(canvas);
+        if (typeof mods.addOverlay !== "function") {
+            const host = document.getElementById("pixi") || document.body;
+            if (!host) return null;
+            if (canvas.parentElement !== host) {
+                host.appendChild(canvas);
+            }
         }
         return canvas;
     };
@@ -218,6 +226,7 @@ export default function setupDevTelemetry(mods, game) {
     };
 
     const clearCanvas = () => {
+        lastDrawKey = "";
         if (!canvas) return;
         const ctx = canvas.getContext("2d");
         if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -236,6 +245,25 @@ export default function setupDevTelemetry(mods, game) {
         const dpr = window.devicePixelRatio || 1;
         const cssW = Math.max(1, c.clientWidth || window.innerWidth || 1);
         const cssH = Math.max(1, c.clientHeight || window.innerHeight || 1);
+
+        const gridSnap = typeof game.getPollutionGrid === "function" ? game.getPollutionGrid() : null;
+        const gs = gridSnap ? null : (typeof game.getGameState === "function" ? game.getGameState() : null);
+        const grid = gridSnap ? gridSnap.grid : gs?.saveState?.pollutionGrid;
+        const camera = typeof game.getCameraState === "function" ? game.getCameraState() : null;
+        const cellSize = gridSnap
+            ? gridSnap.cellSize
+            : (typeof game.getPollutionConfig === "function" ? game.getPollutionConfig().cellSize : 80);
+
+        const drawKey = camera
+            ? `${camera.x.toFixed(1)},${camera.y.toFixed(1)},${camera.zoom.toFixed(4)},${cssW},${cssH},${dpr},${cellSize}`
+            : "nocam";
+        if (!pollutionDirty && drawKey === lastDrawKey) {
+            rafId = window.requestAnimationFrame(drawFrame);
+            return;
+        }
+        lastDrawKey = drawKey;
+        pollutionDirty = false;
+
         const targetW = Math.round(cssW * dpr);
         const targetH = Math.round(cssH * dpr);
         if (c.width !== targetW || c.height !== targetH) {
@@ -247,11 +275,6 @@ export default function setupDevTelemetry(mods, game) {
 
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, cssW, cssH);
-
-        const gs = typeof game.getGameState === "function" ? game.getGameState() : null;
-        const grid = gs?.saveState?.pollutionGrid;
-        const camera = typeof game.getCameraState === "function" ? game.getCameraState() : null;
-        const cellSize = typeof game.getPollutionConfig === "function" ? game.getPollutionConfig().cellSize : 80;
 
         if (grid && camera && camera.zoom > 0) {
             const cellPx = cellSize * camera.zoom;
@@ -265,8 +288,6 @@ export default function setupDevTelemetry(mods, game) {
                 ctx.font = `600 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
-                ctx.lineWidth = 3;
-                ctx.strokeStyle = "rgba(10, 14, 22, 0.85)";
 
                 for (const cell of cells) {
                     ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
@@ -286,6 +307,7 @@ export default function setupDevTelemetry(mods, game) {
     };
 
     const syncOverlayLoop = () => {
+        pollutionDirty = true;
         if (overlayEnabled && isPollutionViewActive()) {
             if (rafId === null) {
                 rafId = window.requestAnimationFrame(drawFrame);
@@ -305,8 +327,12 @@ export default function setupDevTelemetry(mods, game) {
             syncOverlayLoop();
         });
     }
+    if (typeof game.onPollutionDiffusion === "function") {
+        game.onPollutionDiffusion(() => { pollutionDirty = true; });
+    }
     if (typeof game.on === "function") {
         game.on("viewChange", syncOverlayLoop);
+        game.on("worldLoad", syncOverlayLoop);
         game.on("ready", syncOverlayLoop);
     }
     syncOverlayLoop();

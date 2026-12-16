@@ -249,10 +249,14 @@ export const createRedoController = (gameFacade) => {
             }
             history.entries.push(item.origEntry);
             lastKnownEntriesLen = history.entries.length;
-            if (typeof item.moneyDelta === "number" && item.moneyDelta !== 0 && gameState.saveState) {
-                gameState.saveState.money += item.moneyDelta;
-            }
             const g = getGame();
+            if (typeof item.moneyDelta === "number" && item.moneyDelta !== 0 && gameState.saveState) {
+                if (g && typeof g.addMoney === "function") {
+                    g.addMoney(item.moneyDelta, { force: true });
+                } else {
+                    gameState.saveState.money += item.moneyDelta;
+                }
+            }
             if (g && typeof g.playSfx === "function") {
                 const isBuildingOnly = item.redoSubRecords.every(
                     (s) => s.kind === "buildings deleted" || s.kind === "buildings placed",
@@ -273,7 +277,11 @@ export const createRedoController = (gameFacade) => {
     return {
         installUndoHook,
         redo,
-        canRedo: () => redoStack.length > 0,
+        canRedo: () => {
+            const { gameState } = readUndoApi();
+            if (gameState) syncInvalidation(gameState);
+            return redoStack.length > 0;
+        },
         clear: () => {
             redoStack.length = 0;
         },
