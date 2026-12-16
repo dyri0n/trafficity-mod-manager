@@ -154,6 +154,7 @@ test("applyUpdate extracts verified portable archive, falls back on git clone, a
     await fs.mkdir(path.join(payloadRoot, "src"), { recursive: true });
     await fs.writeFile(path.join(payloadRoot, "package.json"), JSON.stringify({ version: "1.4.5" }), "utf8");
     await fs.writeFile(path.join(payloadRoot, "src", "marker.txt"), "new-version", "utf8");
+    await fs.writeFile(path.join(payloadRoot, "trafficity-mod-manager"), "#!/bin/sh\necho ok\n", "utf8");
     execFileSync("tar", ["-czf", archivePath, "-C", tmp, "trafficity-mod-manager-linux-x64"]);
 
     const archiveBuf = await fs.readFile(archivePath);
@@ -213,6 +214,10 @@ test("applyUpdate extracts verified portable archive, falls back on git clone, a
         assert.equal(okRes.applied, true);
         assert.equal(JSON.parse(await fs.readFile(path.join(appDir, "package.json"), "utf8")).version, "1.4.5");
         assert.equal(await fs.readFile(path.join(appDir, "src", "marker.txt"), "utf8"), "new-version");
+        assert.equal(
+            await fs.readFile(path.join(appDir, "trafficity-mod-manager"), "utf8"),
+            "#!/bin/sh\necho ok\n",
+        );
 
         // 2. Git clone falls back to git-pull instead of overwriting files
         const gitAppDir = path.join(tmp, "git-app");

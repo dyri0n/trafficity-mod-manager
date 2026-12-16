@@ -103,10 +103,10 @@ Backend::Backend(QObject *parent)
 
 QString Backend::findRepoRoot() const {
     const QStringList probes = {
-        QDir::currentPath(),
         QCoreApplication::applicationDirPath(),
         QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("..")),
         QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("../..")),
+        QDir::currentPath(),
     };
     for (const QString &p : probes) {
         QDir d(p);
