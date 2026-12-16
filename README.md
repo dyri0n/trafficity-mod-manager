@@ -54,6 +54,9 @@
 <p align="center">
   <img src="assets/gifs/9-mod-studio.gif" alt="Mod Studio Create and Package Mods" width="760" />
 </p>
+<p align="center">
+  <img src="assets/gifs/mod-studio-demo.gif" alt="Mod Studio Demo Workflow" width="760" />
+</p>
 
 ### In-Game (`F9` Menu & Included Mods)
 

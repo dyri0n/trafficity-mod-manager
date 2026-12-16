@@ -22,8 +22,12 @@ if (!subRecord || subRecord.kind !== "confirm" || !subRecord.record) {
 
 Because building placement/deletion entries contain `"buildings placed"` or `"buildings deleted"` sub-records, `buildRedoSubRecord` returns `null` and the entry is never pushed to `redoStack`.
 
-## Fix Direction
-1. Extend `buildRedoSubRecord` in `examples/redo-mod/mod.js`:
-   - If `subRecord.kind === "buildings placed"`: return a redo sub-record with `kind: "buildings deleted"` and `buildings` snapshotted from live `saveState.buildings` (resolving IDs via `history.renames.building` and lane-section target locators via `history.renames.laneSection`).
-   - If `subRecord.kind === "buildings deleted"`: return a redo sub-record with `kind: "buildings placed"` and `buildings: subRecord.buildings`.
-2. Verify `applyUndoSubRecord` (`f5Ojv`) restores building quotas, footprints, and graphics cleanly when invoked on the inverted sub-records.
+## Fix Implemented (`examples/redo-mod/mod.js`)
+1. Extended `buildRedoSubRecord` in `examples/redo-mod/mod.js`:
+   - `subRecord.kind === "buildings placed"` → returns `{ kind: "buildings deleted", buildings: subRecord.buildings }`.
+   - `subRecord.kind === "buildings deleted"` → returns `{ kind: "buildings placed", buildings: subRecord.buildings }`.
+2. **Critical `renames.laneSection` Gotcha (Road + Building Interleaved Undo/Redo):**
+   - When a road is undone and redone repeatedly, Trafficity allocates a new `laneSectionId` each time (`8690 → 8693 → 8696`), and `history.renames.laneSection` is **always keyed by the original ID** (`8690 → latest`).
+   - `f5Ojv`'s `v` (`restoreBuildingsAtFootprints`) and `S` (`validateUndoSubRecord`) remap `footprint.leftTargetPoint` / `rightTargetPoint` through `history.renames.laneSection`.
+   - Therefore, `"buildings placed"` redo sub-records **must preserve the original `subRecord.buildings` footprints** (with `8690`), NOT overwrite them from `saveState.buildings[liveId].footprint` (which holds an intermediate ID like `8693` that disappears on the next road undo/redo cycle and throws `Undo: building <id> target lane <intermediate>:idx missing`).
+3. Verified in-game across repeated `road → building → building` undo/redo loops and covered by unit tests in `examples/redo-mod/mod.test.mjs`.

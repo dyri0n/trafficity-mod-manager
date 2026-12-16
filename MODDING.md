@@ -76,15 +76,15 @@ export default function initializeMod(modApi, game) {
     }, { passive: false });
     ```
 
-- **`modApi.addOverlay(id, content)`**
-  - *What it represents:* A managed DOM container (`<div id="tmod-overlay-<id>">`) appended to `document.body`.
-  - *What it does:* Mounts or updates your custom HUD HTML or `Node` and automatically stops `mousedown`, `mouseup`, `pointerdown`, `pointerup`, `click`, `dblclick`, `contextmenu`, and `wheel` propagation so clicking or scrolling your overlay **won't interact with things behind the UI**.
+- **`modApi.addOverlay(id, content, options?)`** / **`game.getUiContainer(slot)`**
+  - *What it represents:* A managed DOM container (`<div id="tmod-overlay-<id>">`) mounted either in `document.body` or inside one of Trafficity's native HUD containers (`game.UI_CONTAINERS`: `"top-right"`, `"top-left"`, `"top-center"`, `"toolbar"`, `"pill-dock"`, `"map"`).
+  - *What it does:* Mounts or updates your custom HUD HTML or `Node` and automatically stops `mousedown`, `mouseup`, `pointerdown`, `pointerup`, `click`, `dblclick`, `contextmenu`, and `wheel` propagation so clicking or scrolling your overlay **won't interact with things behind the UI**. Passing `{ slot: "top-right" }` stacks your card cleanly inside Trafficity's top-right column (below Next Level Requirements with the native 8px gap) and automatically re-attaches it if the game UI remounts across saves. Passing `{ dock: true }` is shorthand for `{ slot: "pill-dock" }`.
   - *How to use it:*
     ```js
     const panel = document.createElement("div");
     panel.innerHTML = `<button id="my-btn">Toggle</button>`;
     panel.querySelector("#my-btn").addEventListener("click", () => game.cancel());
-    modApi.addOverlay("my-hud", panel);
+    modApi.addOverlay("my-hud", panel, { slot: "top-right" });
     ```
 
 - **`modApi.getConfig(id, defaults)` / `await modApi.setConfig(id, config)`**
