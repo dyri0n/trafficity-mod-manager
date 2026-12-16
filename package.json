@@ -1,6 +1,6 @@
 {
   "name": "trafficity-mod-manager",
-  "version": "1.4.6-beta",
+  "version": "1.4.6",
   "trafficity": {
     "testedGameRelease": "trafficity@1.0.0+e21286ff41"
   },

@@ -26,7 +26,7 @@
     /** @type {Map<string, unknown>} */
     const services = new Map();
     /** Fallback modloader version (overridden at runtime by `/api/mods` `modloaderVersion`). */
-    let modloaderVersion = "1.4.6-beta";
+    let modloaderVersion = "1.4.6";
     /** Latest Trafficity game build (`dist/error-reporting.json` `release`) verified against this loader (overridden at runtime by `/api/mods` `testedGameRelease`). */
     const TESTED_GAME_RELEASE = "trafficity@1.0.0+e21286ff41";
     /** @type {{ modsDir: string, mods: TrafficityCatalogMod[], gameRelease?: string | null, modloaderVersion?: string | null, testedGameRelease?: string | null }} */
