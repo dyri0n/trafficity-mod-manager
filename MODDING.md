@@ -197,11 +197,11 @@ We recommend starting with `modApi` and `game.*` because they are the simplest, 
 - **[`examples/dev-bridge-mod`](examples/dev-bridge-mod/mod.js)** *(opt-in developer mod, disabled by default)*:
   - Streams live console logs to `/api/dev/console/push` (readable via `npm run dev-console -- --follow`) and polls `/api/dev/eval/poll` so CLI/agents can evaluate JS snippets inside the live renderer (`npm run dev-eval "game.getCameraState()"` or `npm run mcp`).
 - **[`examples/dev-telemetry-mod`](examples/dev-telemetry-mod/mod.js)** *(opt-in developer mod, disabled by default)*:
-  - Uses `game.addBuildingViewPanelSection(...)` and `game.getBuildingSatisfaction(buildingId)` to render exact overall satisfaction and factor breakdowns (`current`, `target`, `velocity`) when clicking any building.
+  - Uses `game.addBuildingViewPanelSection(...)` and `game.getBuildingSatisfaction(buildingId)` to render exact overall satisfaction and factor breakdowns (`current`, `target`, `velocity`) when clicking any building, plus a toggleable (`Alt+P`) Pollution-view cell overlay showing resultant pollution values per grid cell.
 
 ## 4. `settings.toml`, Scaffolding, Forking & Publishing
 
-- **Settings (`settings.toml`):** Declare `[settingKey]` tables with `label`, `description`, `type` (`"boolean"`, `"number"`, `"string"`, `"select"`), `options`, and `value` (or flat `key = value`). Editable directly on disk or in the **Mod Manager desktop UI** (**Settings** button next to the mod). *(Not editable inside the `F9` in-game drawer.)*
+- **Settings (`settings.toml`):** Declare `[settingKey]` tables with `label`, `description`, `type` (`"boolean"`, `"number"`, `"string"`, `"select"`), `min` / `max` (for `"number"`), `options` (for `"select"`), and `value` (or flat `key = value`). Editable directly on disk or in the **Mod Manager desktop UI** (**Settings** button next to the mod; changes apply on game reload). *(Not editable inside the `F9` in-game drawer.)*
 - **Create, Fork & Zip:** Use the **Mod Studio** tab in the desktop app (or `npm run new-mod <id>`, `npm run fork-mod <mod>`, `npm run pack-mod <dir>`). Forked mods automatically record `forkedFrom` and `lineage` traceback metadata in `mod.json` and `registry.json` exports, and unmodified mods are marked **Unedited** until you customize `mod.js`, `mod.json`, or `style.css`.
 - **Publishing to the Community Registry (`registry.json`):**
   1. Reset any personal test/save data in `settings.toml` to clean defaults and verify `mod.json` has `id`, `name`, `version`, `modloaderVersion`, and `entry`.

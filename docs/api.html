@@ -334,6 +334,11 @@
             <td>Version string displayed next to the name. Defaults to <code>"1.0.0"</code>.</td>
           </tr>
           <tr>
+            <td><code>modloaderVersion</code></td>
+            <td><code>string</code></td>
+            <td>Target modloader version badge displayed in the Mod Manager UI (e.g. <code>"1.4.7"</code>; informational metadata).</td>
+          </tr>
+          <tr>
             <td><code>author</code></td>
             <td><code>string</code></td>
             <td>Optional author name.</td>
@@ -439,6 +444,8 @@ mods.use("redo")?.redo();</code></pre>
         <p>
           Reads or persists configuration for <code>modId</code> in its in-folder <code>settings.toml</code> (if present) or
           <code>AppData/Roaming/Trafficity/mods-config.json</code> via <code>POST /api/mods/config</code>, merged over optional <code>defaults</code>.
+          <code>getConfig</code> returns a load-time snapshot (settings edits apply after game reload).
+          In <code>settings.toml</code>, each <code>[key]</code> table supports <code>value</code>, <code>type</code> (<code>"boolean"</code>, <code>"number"</code>, <code>"string"</code>, <code>"select"</code>), <code>min</code> / <code>max</code> (for <code>"number"</code>), <code>options</code> (for <code>"select"</code>), <code>label</code>, and <code>description</code>.
         </p>
       </div>
 
@@ -453,7 +460,7 @@ mods.use("redo")?.redo();</code></pre>
       <div class="method-card">
         <div class="method-sig">TrafficityMods.addOverlay(id, htmlOrNode, options?) -&gt; HTMLDivElement | null</div>
         <p>
-          Mounts or updates a persistent <code>&lt;div id="tmod-overlay-&lt;id&gt;"&gt;</code> element with automatic mouse/wheel event isolation. Pass <code>{ slot: "top-right" | "top-left" | "top-center" | "toolbar" | "pill-dock" | "map" }</code> (or a CSS selector) to attach directly inside a native Trafficity HUD container so cards stack cleanly with native gaps and auto-reattach across menu/save reloads, or <code>{ dock: true }</code> as shorthand for <code>{ slot: "pill-dock" }</code>. Returns the host element when mounted synchronously (or <code>null</code> if deferred until <code>DOMContentLoaded</code>).
+          Mounts or updates a persistent <code>&lt;div id="tmod-overlay-&lt;id&gt;"&gt;</code> element with automatic mouse/wheel event isolation. Pass <code>{ slot: "top-right" | "top-left" | "top-center" | "toolbar" | "pill-dock" | "map" }</code> (or a CSS selector) to attach directly inside a native Trafficity HUD container so cards stack cleanly with native gaps and auto-reattach across menu/save reloads, or <code>{ dock: true }</code> as shorthand for <code>{ slot: "pill-dock" }</code> (horizontal <code>flex-direction: row-reverse</code> bar next to the Mods pill). When <code>slot: "map"</code> is used, the wrapper is automatically styled <code>position: absolute; inset: 0; pointer-events: none</code> inside <code>#pixi</code> (above the Pixi map canvas, below React UI). Returns the host element when mounted synchronously (or <code>null</code> if deferred until <code>DOMContentLoaded</code>).
         </p>
       </div>
 
@@ -557,7 +564,7 @@ mods.use("redo")?.redo();</code></pre>
           <tr>
             <td><code>game.getCameraState()</code></td>
             <td><code>{ x, y, zoom, width, height } | null</code></td>
-            <td>Reads <code>mapContainer.position</code>, <code>saveState.cameraZoom</code>, and renderer screen dimensions.</td>
+            <td>Reads <code>mapContainer.position</code>, <code>saveState.cameraZoom</code>, and viewport dimensions in <strong>CSS pixels</strong> (scale custom canvases by <code>window.devicePixelRatio</code>). Screen transform: <code>sx = wx * zoom + x</code>, <code>sy = wy * zoom + y</code>.</td>
           </tr>
           <tr>
             <td><code>game.worldToScreen(x, y)</code> / <code>game.screenToWorld(x, y)</code></td>
@@ -666,14 +673,14 @@ mods.use("redo")?.redo();</code></pre>
             <td>Reads whether Trafficity's dark mode (<code>html.dark-mode</code>) is active and subscribes to live light/dark theme changes.</td>
           </tr>
           <tr>
-            <td><code>game.getBuildingDefinition(type)</code> / <code>game.getPollutionConfig()</code></td>
-            <td><code>object | null</code> / <code>{ cellSize }</code></td>
-            <td>Looks up any building definition by slug or reads the pollution grid cell size (<code>80</code>).</td>
+            <td><code>game.getBuildingDefinition(type)</code></td>
+            <td><code>TrafficityBuildingDefinition | null</code></td>
+            <td>Looks up any vanilla or custom building definition by slug.</td>
           </tr>
           <tr>
-            <td><code>game.getBuildingSatisfaction(buildingId)</code></td>
-            <td><code>object | null</code></td>
-            <td>Returns exact overall satisfaction and factor breakdowns (<code>current</code>, <code>target</code>, <code>velocity</code>) for a placed building.</td>
+            <td><code>game.getBuildingSatisfaction(buildingId, saveState?)</code></td>
+            <td><code>{ overall, factors } | null</code></td>
+            <td>Returns exact overall satisfaction (<code>0..1</code>) and per-factor breakdowns (<code>{ current, target, velocity }</code>) keyed by <code>"airQuality"</code>, <code>"quietness"</code>, <code>"commercial"</code>, <code>"industrial"</code>, <code>"acrossMap"</code>, <code>"visitorAccess"</code>. Inactive factors report <code>current: -1</code>.</td>
           </tr>
           <tr>
             <td><code>game.createGraphics()</code></td>
@@ -693,7 +700,7 @@ mods.use("redo")?.redo();</code></pre>
           <tr>
             <td><code>game.addBuildingViewPanelSection(provider)</code></td>
             <td><code>() =&gt; void</code></td>
-            <td>Appends custom info lines to the clicked building inspection panel (<code>BuildingViewPanel</code>) and auto-expands the panel height. Returns an unsubscribe function.</td>
+            <td>Appends custom text lines or structured telemetry tables (<code>{ title?, text?, rows?: [{ label, value, target?, delta?, progress?, color? }], style? }</code>) to the clicked building inspection panel (<code>BuildingViewPanel</code>) and auto-expands the panel height. Returns an unsubscribe function.</td>
           </tr>
           <tr>
             <td><code>game.UI_CONTAINERS</code> / <code>game.getUiContainer(slot)</code></td>
@@ -731,14 +738,19 @@ mods.use("redo")?.redo();</code></pre>
             <td>Queries active &amp; completed round-trip journeys (filterable by <code>"commercial"</code>/<code>"shop"</code>, <code>"industrial"</code>/<code>"office"</code>, <code>"acrossMap"</code>, <code>"goodsDelivery"</code>, or resource slugs like <code>"food"</code>, <code>"copper"</code>) and resolves vehicle type (<code>"car"</code>, <code>"truck"</code>, <code>"van"</code>).</td>
           </tr>
           <tr>
+            <td><code>game.createGridOverlaySprite(w, h, cellSize)</code></td>
+            <td><code>{ sprite, canvas, context, imageData, update() } | null</code></td>
+            <td>Creates a PixiJS <code>Sprite</code> backed by an offscreen 2D canvas scaled to <code>w * cellSize</code> by <code>h * cellSize</code> world units (call <code>update()</code> after editing <code>imageData</code>). Note: <code>pollutionGrid.pollutionValues</code> uses row-major <code>y * width + x</code> layout starting at world <code>(0, 0)</code> with cell centers at <code>(cx + 0.5) * cellSize</code>.</td>
+          </tr>
+          <tr>
             <td><code>game.onJourneyComplete(handler)</code></td>
             <td><code>() =&gt; void</code></td>
-            <td>Fires whenever a vehicle completes a round-trip journey, passing <code>{ building, vehicleType, resourceType, journeyCategory, roundTripSeconds, satisfaction, saveState }</code>. Returns an unsubscribe function.</td>
+            <td>Fires whenever a vehicle completes a round-trip journey, passing <code>{ building, vehicleType, resourceType, journeyCategory, roundTripSeconds, satisfaction, saveState }</code> where <code>journeyCategory</code> is <code>"commercial" | "industrial" | "acrossMap" | "goodsDelivery" | "unknown"</code>. Returns an unsubscribe function.</td>
           </tr>
           <tr>
             <td><code>game.hookRoadSnap(factory)</code></td>
             <td><code>() =&gt; void</code></td>
-            <td>Wraps road snapping (<code>getNearestLaneCreationPoint</code>) with a composable multi-mod wrapper factory. Returns an unsubscribe function.</td>
+            <td>Wraps road snapping <code>getNearestLaneCreationPoint(gameState, worldX, worldY, roadDef, startPoint)</code> with a composable multi-mod wrapper factory. When modifying returned snap points, only mutate <code>res.type === "absolute"</code> (leave <code>"glued point"</code> / <code>"midpoint"</code> locators intact); if caching results, also replay <code>gameState.draftMidpointToMidpointNinetySnapActive</code>. Returns an unsubscribe function.</td>
           </tr>
           <tr>
             <td><code>game.isPaused()</code> / <code>game.isModalOpen()</code> / <code>game.isUiTarget(target)</code></td>
@@ -790,11 +802,13 @@ mods.use("redo")?.redo();</code></pre>
           <tr><td><code>BUILDING_SATISFACTION_WEIGHTS</code></td><td><code>2cbpn</code></td><td><code>getSatisfactionWeightForBuildingType</code></td></tr>
           <tr><td><code>BUILDING_PLACEMENT</code> / <code>BUILDING_DELETION</code></td><td><code>6whda</code> / <code>gh1Od</code></td><td><code>placeBuildingsFromFootprints</code>, <code>restoreBuildingsAtFootprints</code>, <code>deleteBuildingsFromGameState</code></td></tr>
           <tr><td><code>BUILDING_GRAPHICS</code> / <code>BUILDING_PREVIEW_UI</code> / <code>BUILDING_TOOLTIP_UI</code> / <code>BUILDING_VIEW_PANEL_UI</code></td><td><code>XfMqf</code> / <code>iPOHp</code> / <code>eAKuV</code> / <code>aelWA</code></td><td><code>createBuildingGraphicsParts</code>, <code>updateBuildingGraphics</code>, <code>BuildingPreview</code>, <code>BuildingTypeTooltip</code>, <code>BuildingViewPanel</code></td></tr>
-          <tr><td><code>ROAD_CONSTANTS</code> / <code>ROAD_SNAP</code> / <code>ROAD_PLACEMENT</code> / <code>ROAD_CONSTRUCTION</code> / <code>ROUNDABOUT_PLACEMENT</code></td><td><code>bTgKI</code> / <code>aYVZj</code> / <code>hkRbw</code> / <code>h0N8S</code> / <code>8lnVn</code></td><td><code>LANE_WIDTH</code>, <code>getNearestLaneCreationPoint</code>, <code>getRoadConstructionActionWithPlacement</code>, <code>getPlaceRoundaboutResultForSize</code></td></tr>
-          <tr><td><code>POLLUTION_FROM_BUILDINGS</code> / <code>POLLUTION_GRID</code> / <code>POLLUTION_DIFFUSION</code> / <code>POLLUTION_RADIUS_UI</code></td><td><code>5x7Vi</code> / <code>d9GJQ</code> / <code>gs8fX</code> / <code>eqevD</code></td><td><code>updatePollutionFromBuildings</code>, <code>POLLUTION_CELL_SIZE</code>, <code>updatePollutionDiffusion</code>, <code>setBuildingPollutionRadiusSelectionGraphic</code></td></tr>
-          <tr><td><code>LEVEL_PROGRESSION</code> / <code>SCENARIOS</code> / <code>DIFFICULTY_MODES</code></td><td><code>aigC5</code> / <code>a3oY4</code> / <code>9colC</code></td><td><code>setPendingDevelopmentPackUnlockIfEligible</code>, <code>claimPendingDevelopmentPackUnlock</code>, <code>SCENARIOS</code>, <code>scaleBudgetForDifficulty</code></td></tr>
-          <tr><td><code>CAMERA</code> / <code>UI_SFX</code> / <code>SOUND_LIBRARY</code> / <code>MUSIC_CONTROLLER</code> / <code>I18N</code></td><td><code>cghJ1</code> / <code>lVhdV</code> / <code>8thuK</code> / <code>1JlYf</code> / <code>9nNmt</code></td><td><code>getZoomAwareStrokeWidth</code>, <code>playUiSfx</code>, <code>sound</code>, <code>createGameMusicController</code>, <code>t</code></td></tr>
-          <tr><td><code>PIXI_CONTAINER</code> / <code>PIXI_GRAPHICS</code> / <code>PIXI_SPRITE</code> / <code>PIXI_TEXTURE</code> / <code>PIXI_CANVAS_SOURCE</code> / <code>REACT_JSX</code></td><td><code>eicwU</code> / <code>3cebA</code> / <code>4rhnu</code> / <code>bLlTJ</code> / <code>8xl7d</code> / <code>ayMG0</code></td><td>PixiJS v8 rendering primitives and React JSX factory (<code>jsx</code>, <code>jsxs</code>)</td></tr>
+          <tr><td><code>ROAD_CONSTANTS</code> / <code>ROAD_SNAP</code> / <code>ROAD_PLACEMENT</code> / <code>ROAD_CONSTRUCTION</code> / <code>ROAD_CONFIRM</code> / <code>ROUNDABOUT_PLACEMENT</code></td><td><code>bTgKI</code> / <code>aYVZj</code> / <code>hkRbw</code> / <code>h0N8S</code> / <code>6l6Hv</code> / <code>8lnVn</code></td><td><code>LANE_WIDTH</code>, <code>getNearestLaneCreationPoint</code>, <code>getRoadConstructionActionWithPlacement</code>, <code>confirmDraftConstruction</code>, <code>getPlaceRoundaboutResultForSize</code></td></tr>
+          <tr><td><code>CONSTRUCTION_OVERLAPS</code> / <code>JUNCTION_PATHS</code> / <code>CROSSABLE_LOCKS</code> / <code>CAR_CONSTANTS</code> / <code>KEEP_CLEAR_CLASSIFY</code></td><td><code>WppSZ</code> / <code>5yd7K</code> / <code>5sqN2</code> / <code>23yKB</code> / <code>iJKGE</code></td><td><code>getConstructionOverlaps</code>, <code>computeJunctionPathSetFromConstruction</code>, <code>assignCrossableLockIndices</code>, <code>LOCK_RADIUS</code>, <code>classifyKeepClearOverlap</code></td></tr>
+          <tr><td><code>INTERSECTION_METADATA</code> / <code>TRAFFIC_LIGHT_HELPERS</code> / <code>INTERSECTION_CONNECTIONS</code> / <code>INTERSECTION_GRAPHICS</code> / <code>INTERSECTION_PATHS</code> / <code>INTERSECTION_TOOLBAR</code> / <code>INTERSECTION_SVG</code></td><td><code>5TAGW</code> / <code>dcoVe</code> / <code>cC9cU</code> / <code>gm1Xv</code> / <code>hC3Yz</code> / <code>6zlnf</code> / <code>cJPTI</code></td><td>Intersection connections, phase/light metadata, traffic light circle graphics, path rebuild, <code>IntersectionToolbar</code>, <code>IntersectionSVG</code></td></tr>
+          <tr><td><code>POLLUTION_FROM_BUILDINGS</code> / <code>POLLUTION_GRID</code> / <code>POLLUTION_DIFFUSION</code> / <code>POLLUTION_RADIUS_UI</code> / <code>POLLUTION_OVERLAY_CONFIG</code></td><td><code>5x7Vi</code> / <code>d9GJQ</code> / <code>gs8fX</code> / <code>eqevD</code> / <code>7VBKL</code></td><td><code>updatePollutionFromBuildings</code>, <code>POLLUTION_CELL_SIZE</code>, <code>updatePollutionDiffusion</code>, <code>setBuildingPollutionRadiusSelectionGraphic</code>, <code>pollutionOverlayRenderConfig</code></td></tr>
+          <tr><td><code>LEVEL_PROGRESSION</code> / <code>SCENARIOS</code> / <code>DIFFICULTY_MODES</code> / <code>DIFFICULTY</code> / <code>JOURNEY_TRACE_HISTORY</code> / <code>JOURNEY_METRICS</code> / <code>JOURNEY_CONSTANTS</code></td><td><code>aigC5</code> / <code>a3oY4</code> / <code>9colC</code> / <code>9colC</code> / <code>dDz4x</code> / <code>dARG3</code> / <code>9M4sb</code></td><td><code>setPendingDevelopmentPackUnlockIfEligible</code>, <code>SCENARIOS</code>, <code>scaleBudgetForDifficulty</code>, <code>hasUnlimitedMoney</code>, journey trace &amp; metric hooks</td></tr>
+          <tr><td><code>CAMERA</code> / <code>UI_SFX</code> / <code>SOUND_LIBRARY</code> / <code>MUSIC_CONTROLLER</code> / <code>I18N</code> / <code>RENDER_COLORS</code> / <code>THEME</code></td><td><code>cghJ1</code> / <code>lVhdV</code> / <code>8thuK</code> / <code>1JlYf</code> / <code>9nNmt</code> / <code>CRTJF</code> / <code>dD8nW</code></td><td><code>getZoomAwareStrokeWidth</code>, <code>playUiSfx</code>, <code>sound</code>, <code>createGameMusicController</code>, <code>t</code>, theme &amp; render colors</td></tr>
+          <tr><td><code>PIXI_CONTAINER</code> / <code>PIXI_GRAPHICS</code> / <code>PIXI_SPRITE</code> / <code>PIXI_TEXTURE</code> / <code>PIXI_CANVAS_SOURCE</code> / <code>REACT</code> / <code>REACT_JSX</code></td><td><code>eicwU</code> / <code>3cebA</code> / <code>4rhnu</code> / <code>bLlTJ</code> / <code>8xl7d</code> / <code>acw62</code> / <code>ayMG0</code></td><td>PixiJS v8 rendering primitives, React (<code>createElement</code>, hooks), and React JSX factory (<code>jsx</code>, <code>jsxs</code>)</td></tr>
         </tbody>
       </table>
 

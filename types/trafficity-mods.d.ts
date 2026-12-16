@@ -56,12 +56,17 @@ declare global {
         config?: Record<string, unknown>;
     }
 
-    /** Current map container position, zoom, and viewport dimensions. */
+    /** Current map container position, zoom, and viewport dimensions in CSS pixels (scale custom canvases by `window.devicePixelRatio`). */
     interface TrafficityCameraState {
+        /** Map container X offset in CSS pixels. */
         x: number;
+        /** Map container Y offset in CSS pixels. */
         y: number;
+        /** Active camera zoom multiplier (`world * zoom + offset = screen`). */
         zoom: number;
+        /** Viewport width in CSS pixels. */
         width: number;
+        /** Viewport height in CSS pixels. */
         height: number;
     }
 
@@ -82,8 +87,8 @@ declare global {
 
     /** Single undo/redo sub-record entry stored in Trafficity's undo journal. */
     interface TrafficityUndoSubRecord {
-        /** Sub-record kind (e.g. `"confirm"`, `"buildings placed"`, `"buildings deleted"`). */
-        kind: string;
+        /** Sub-record kind (`"confirm"`, `"buildings placed"`, `"buildings deleted"`, or future engine kinds). */
+        kind: "confirm" | "buildings placed" | "buildings deleted" | (string & {});
         /** Payload for `"buildings placed"` / `"buildings deleted"` mutations. */
         buildings?: Array<{
             id: number | string;
@@ -168,8 +173,8 @@ declare global {
 
     /** Active cursor / placement tool state from `gameState.cursorMode`. */
     interface TrafficityCursorState {
-        /** Active cursor mode name (e.g. `"default"`, `"road placement"`, `"grid"`, `"building placement"`). */
-        mode: string;
+        /** Active cursor mode name (`"default"`, `"road placement"`, `"grid"`, `"building placement"`, `"rectangle delete"`, `"traffic eraser"`, `"place roundabout"`, etc.). */
+        mode: "default" | "road placement" | "grid" | "building placement" | "rectangle delete" | "traffic eraser" | "place roundabout" | (string & {});
         /** Start point for 2-point road placement, when active. */
         startPoint?: TrafficityRoadPointRef | null;
         /** First anchor point for 3-point grid placement, when active. */
@@ -384,7 +389,11 @@ declare global {
         parkingSpaceLockHolders: Array<unknown | null>;
     }
 
-    /** Pollution grid buffer & query helpers stored on `saveState.pollutionGrid`. */
+    /**
+     * Pollution grid buffer & query helpers stored on `saveState.pollutionGrid`.
+     * `pollutionValues` is stored in row-major order (`y * width + x`) starting at world `(0, 0)`,
+     * with cell `(cx, cy)` centered at `((cx + 0.5) * cellSize, (cy + 0.5) * cellSize)`.
+     */
     interface TrafficityPollutionGrid {
         /** Flat `Float32Array` of underlying pollution values (`0..1`) per grid cell. */
         pollutionValues: Float32Array;
@@ -1250,7 +1259,12 @@ declare global {
         labelY?: number;
         /** Default height used by the fallback box extrusion when `getExtrusions` is omitted. Defaults to `35`. */
         extrusionHeight?: number;
-        /** Returns procedural 2.5D polygon extrusions for world rendering, drop shadows, and toolbar SVG previews. */
+        /**
+         * Returns procedural 2.5D polygon extrusions for world rendering, drop shadows, and toolbar SVG previews.
+         * Local coordinates originate at the plot's front-left corner `(0, 0)` with `+x` along frontage (`0..width`)
+         * and `+y` moving inward away from the road (`0..depth`; leave ~20–22u at `y = 0` for the sidewalk/parking strip).
+         * `roofDarkness` is typically in `0..1` (higher = darker roof shading).
+         */
         getExtrusions?: (width: number, depth: number, building: TrafficityCustomBuilding) => Array<{
             points: Array<{ x: number; y: number; height: number; nextEdgeOffsetOverride?: number }>;
             roofDarkness: number;
@@ -1347,19 +1361,32 @@ declare global {
         style?: Record<string, string>;
     }
 
-    /** Single happiness factor snapshot (`current`, `target`, `velocity` in `0..1`). */
+    /** Single happiness factor snapshot (`current`, `target`, `velocity` in `0..1`, or `-1` when inactive for this building type). */
     interface TrafficityHappinessFactor {
+        /** Current smoothed factor value (`0..1`), or `-1` if this factor is inactive for the building. */
         current: number;
+        /** Target factor value (`0..1`), or `-1` if inactive. */
         target: number;
+        /** Rate of change per second toward `target`. */
         velocity: number;
     }
+
+    /** Known building happiness factor keys returned by `game.getBuildingSatisfaction()`. */
+    type TrafficityHappinessFactorKey =
+        | "airQuality"
+        | "quietness"
+        | "commercial"
+        | "industrial"
+        | "acrossMap"
+        | "visitorAccess"
+        | (string & {});
 
     /** Live satisfaction & factor breakdown returned by `game.getBuildingSatisfaction()`. */
     interface TrafficityBuildingSatisfactionReport {
         /** Overall building satisfaction (`0..1`), or `null` if unavailable. */
         overall: number | null;
-        /** Individual happiness factor readings keyed by factor name. */
-        factors: Record<string, TrafficityHappinessFactor>;
+        /** Individual happiness factor readings keyed by factor name (`airQuality`, `quietness`, `commercial`, `industrial`, `acrossMap`, `visitorAccess`). */
+        factors: Record<TrafficityHappinessFactorKey, TrafficityHappinessFactor>;
     }
 
     /** Primary mod loader API exposed on `window.TrafficityMods`. */
