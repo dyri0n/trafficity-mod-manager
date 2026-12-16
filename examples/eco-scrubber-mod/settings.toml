@@ -9,35 +9,35 @@ label = "Starting Quota"
 description = "Number of Eco-Scrubber towers granted in the toolbar at the start of a city."
 
 [scrub_radius]
-value = 450
+value = 900
 type = "number"
 min = 40
-max = 1000
+max = 1500
 label = "Scrub Radius (units)"
-description = "Cleans air pollution inside this cyan circle only. Polluting buildings still emit normally outside."
+description = "Outer mitigation radius (900u default: inner half at 100% strength, outer half fades smoothly with cosine falloff)."
 
 [scrub_strength]
 value = "medium"
 type = "select"
 options = ["low", "medium", "high", "custom"]
 label = "Scrub Strength"
-description = "Max pollution cleared per tower: low (0.55), medium (0.65, needs 2 overlapping towers for high), high (0.75), or custom."
+description = "Pollution mitigation subtracted per tower (calibrated to Trafficity's 0.20 cutoff): low (0.36), medium (0.46, clears low/medium and reduces high to a light cloud; 2 overlapping towers clear high), high (0.56), or custom."
 
 [custom_scrub_strength]
-value = 0.65
+value = 0.46
 type = "number"
 min = 0.0
 max = 1.0
 label = "Custom Strength (Decimal)"
-description = "Used only when Scrub Strength is 'custom'. 0.00 = none, 0.55 = low, 0.65 = medium, 0.75 = high, 1.00 = max."
+description = "Used only when Scrub Strength is 'custom'. 0.00 = none, 0.36 = low, 0.46 = medium, 0.56 = high, 1.00 = max."
 
 [scrub_falloff]
-value = 0
+value = 1.0
 type = "number"
 min = 0.0
 max = 1.0
 label = "Outer Edge Falloff"
-description = "0 = uniform cleaning across the entire circle. > 0 fades strength from the inner core toward (1 - falloff) at the outer edge."
+description = "0 = uniform cleaning across the entire circle. 1.0 (default) fades strength smoothly to 0 at the outer edge."
 
 [inner_radius_fraction]
 value = 0.5
@@ -45,11 +45,11 @@ type = "number"
 min = 0.0
 max = 1.0
 label = "Inner Full-Strength Core"
-description = "Fraction of Scrub Radius kept at 100% strength before outer falloff begins (used when Outer Edge Falloff > 0)."
+description = "Fraction of Scrub Radius kept at 100% strength before outer falloff begins (0.5 = inner half unaffected)."
 
 [falloff_curve]
-value = "linear"
+value = "cosine"
 type = "select"
-options = ["linear", "quadratic", "exponential", "step"]
+options = ["cosine", "linear", "quadratic", "exponential", "step"]
 label = "Falloff Curve"
 description = "Shape of strength decay from the inner core to the outer edge when Outer Edge Falloff > 0."

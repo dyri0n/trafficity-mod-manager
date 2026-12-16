@@ -118,5 +118,126 @@ test("redo-mod snapshots live laneSections, plays placeRoad sfx via game facade,
     assert.deepEqual(applied[0].record.createdJunctions, [{ id: "j1" }]);
     assert.deepEqual(applied[0].record.changedLaneSections, [{ id: "ls2", before: { a: 2 }, after: { a: 1 } }]);
 
+    assert.equal(buildRedoSubRecord({ kind: "unknown" }, gameState, history), null);
     assert.equal(buildRedoSubRecord({ kind: "buildings placed" }, gameState, history), null);
+});
+
+test("redo-mod supports buildings placed and buildings deleted with building ID renames", async () => {
+    const services = new Map();
+    const applied = [];
+    const sfxPlayed = [];
+
+    const footprint1 = { leftTargetPoint: { laneSectionId: "ls1", pointIndex: 2 }, rightTargetPoint: { laneSectionId: "ls2", pointIndex: 2 } };
+    const footprint2 = { leftTargetPoint: { laneSectionId: "ls3", pointIndex: 4 }, rightTargetPoint: { laneSectionId: "ls4", pointIndex: 4 } };
+
+    const history = {
+        openGroup: null,
+        renames: { laneSection: new Map(), crossable: new Map(), building: new Map([[10, 11]]) },
+        entries: [
+            {
+                moneyDelta: -50,
+                subRecords: [
+                    {
+                        kind: "buildings placed",
+                        buildings: [{ id: 10, type: "house", footprint: footprint1, garageKeepClear: { entrance: 1 } }],
+                    },
+                ],
+            },
+        ],
+    };
+
+    const gameState = {
+        mouseIsDown: false,
+        isModalDialogOpen: false,
+        saveState: {
+            money: 950,
+            buildings: {
+                11: { id: 11, type: "house", footprint: footprint1 },
+            },
+            laneSections: {},
+            junctions: {},
+            intersections: {},
+        },
+        requestUiRefresh() {},
+    };
+
+    const undoMod = {
+        undoLastAction() {
+            history.entries.pop();
+            delete gameState.saveState.buildings[11];
+            gameState.saveState.money += 50;
+            return "undone";
+        },
+        applyUndoSubRecord(_gs, hist, sub) {
+            applied.push(sub);
+            if (sub.kind === "buildings deleted") {
+                hist.renames.building.set(10, 12);
+                gameState.saveState.buildings[12] = { id: 12, type: "house", footprint: footprint1 };
+            }
+        },
+    };
+
+    const mockGame = {
+        on: () => () => {},
+        getUndoApi: () => ({
+            undoModule: undoMod,
+            undoHistory: { getUndoHistory: () => history },
+            gameState,
+            undoDeps: { dep: true },
+        }),
+        playSfx: (name) => sfxPlayed.push(name),
+    };
+    const mockMods = {
+        provide: (name, api) => services.set(name, api),
+        bindKey: () => {},
+        game: mockGame,
+    };
+
+    const { default: setupRedoMod, buildRedoSubRecord } = await import(`./mod.js?t=${Date.now()}-b`);
+    setupRedoMod(mockMods, mockGame);
+    const redoSvc = services.get("redo");
+
+    // 1. Undo + Redo for "buildings placed"
+    assert.equal(undoMod.undoLastAction(gameState, { dep: true }), "undone");
+    assert.equal(redoSvc.canRedo(), true);
+    assert.equal(redoSvc.redo(), "redone");
+    assert.equal(applied.length, 1);
+    assert.equal(applied[0].kind, "buildings deleted");
+    assert.equal(applied[0].buildings[0].id, 10);
+    assert.deepEqual(applied[0].buildings[0].garageKeepClear, { entrance: 1 });
+    assert.equal(gameState.saveState.money, 950);
+    assert.deepEqual(sfxPlayed, ["placeBuilding"]);
+
+    // 2. Undo + Redo for "buildings deleted"
+    history.entries.push({
+        moneyDelta: 0,
+        subRecords: [
+            {
+                kind: "buildings deleted",
+                buildings: [{ id: 20, type: "shop", footprint: footprint2 }],
+            },
+        ],
+    });
+    assert.equal(undoMod.undoLastAction(gameState, { dep: true }), "undone");
+    assert.equal(redoSvc.redo(), "redone");
+    assert.equal(applied.length, 2);
+    assert.equal(applied[1].kind, "buildings placed");
+    assert.equal(applied[1].buildings[0].id, 20);
+    assert.equal(applied[1].buildings[0].type, "shop");
+
+    // 3. Multi-cycle road + building redo preserves original laneSection IDs for renames.laneSection
+    const lsFootprint = { leftTargetPoint: { laneSectionId: 8690, pointIndex: 2 }, rightTargetPoint: { laneSectionId: 8690, pointIndex: 2 } };
+    history.renames.laneSection.set(8690, 8693);
+    gameState.saveState.buildings[12].footprint = {
+        leftTargetPoint: { laneSectionId: 8693, pointIndex: 2 },
+        rightTargetPoint: { laneSectionId: 8693, pointIndex: 2 },
+    };
+    const redoPlaced = buildRedoSubRecord(
+        { kind: "buildings placed", buildings: [{ id: 10, type: "house", footprint: lsFootprint }] },
+        gameState,
+        history,
+    );
+    assert.ok(redoPlaced);
+    assert.equal(redoPlaced.kind, "buildings deleted");
+    assert.equal(redoPlaced.buildings[0].footprint.leftTargetPoint.laneSectionId, 8690);
 });

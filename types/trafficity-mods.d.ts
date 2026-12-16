@@ -82,8 +82,16 @@ declare global {
 
     /** Single undo/redo sub-record entry stored in Trafficity's undo journal. */
     interface TrafficityUndoSubRecord {
-        /** Sub-record kind (e.g. `"confirm"`, `"buildings placed"`). */
+        /** Sub-record kind (e.g. `"confirm"`, `"buildings placed"`, `"buildings deleted"`). */
         kind: string;
+        /** Payload for `"buildings placed"` / `"buildings deleted"` mutations. */
+        buildings?: Array<{
+            id: number | string;
+            type: string;
+            footprint: unknown;
+            garageKeepClear?: Record<string, unknown>;
+            [key: string]: unknown;
+        }>;
         /** Payload for `"confirm"` road/junction/intersection mutations. */
         record?: {
             createdLaneSections?: Array<{ id: number | string; links?: unknown; coords?: unknown }>;
@@ -194,10 +202,41 @@ declare global {
         snapModule: TrafficitySnapModule | null;
     }
 
+    /** Semantic HUD/UI container slots mapped in `TrafficityMods.game.UI_CONTAINERS`. */
+    type TrafficityUiContainerSlot =
+        | "top-right"
+        | "top-left"
+        | "top-center"
+        | "toolbar"
+        | "pill-dock"
+        | "map";
+
+    /** Options for `TrafficityMods.addOverlay()`. */
+    interface TrafficityAddOverlayOptions {
+        /** Mount inside a named game HUD container (`game.UI_CONTAINERS`) or a custom CSS selector, auto-reattaching if the game UI remounts. */
+        slot?: TrafficityUiContainerSlot | (string & {});
+        /** Shorthand for `{ slot: "pill-dock" }` (aligns right-to-left inside the bottom-right pill dock). */
+        dock?: boolean;
+    }
+
     /** High-level lifecycle event handlers supported by `TrafficityMods.game.on()`. */
+    /** Known Trafficity map-overlay view modes (`saveState.viewMode`). */
+    type TrafficityViewMode =
+        | "normal"
+        | "pollution"
+        | "car-noise"
+        | "street-noise"
+        | "highway-noise"
+        | "traffic-jam-noise"
+        | "traffic-flow"
+        | "happiness"
+        | "awaiting-first-trip"
+        | (string & {});
+
     interface TrafficityGameEventMap {
         ready: () => void;
         cursorModeChange: (mode: string | null, prevMode: string | null) => void;
+        viewChange: (viewMode: TrafficityViewMode, prevViewMode: TrafficityViewMode) => void;
         worldChange: (worldRevision: number, prevRevision: number) => void;
         roadPlaced: (info: { entriesCount: number; worldRevision: number | null }) => void;
     }
@@ -372,6 +411,8 @@ declare global {
 
     /** Serialized & live simulation world state (`gameState.saveState`). */
     interface TrafficitySaveState {
+        /** Active map-overlay view mode (`"normal"`, `"pollution"`, `"car-noise"`, `"traffic-flow"`, `"happiness"`, etc.). */
+        viewMode?: TrafficityViewMode;
         /** Monotonic counter incremented whenever roads, junctions, or buildings mutate. */
         worldRevision?: number;
         /** Current camera zoom scale factor. */
@@ -397,15 +438,25 @@ declare global {
         /** Cumulative completed round trips in this city. */
         completedJourneyCount?: number;
         /** Map of road lane sections keyed by section ID. */
-        laneSections: Record<string, { id?: number | string; points?: { coords?: unknown; withoutLocks?: () => unknown }; [key: string]: unknown }>;
+        laneSections: Record<string, { id?: number | string; points?: { coords?: unknown; withoutLocks?: () => unknown; pointOrUndefined?: (index: number) => { x: number; y: number; a: number; elevation?: number } | undefined }; [key: string]: unknown }>;
         /** Map of road junctions keyed by junction ID. */
         junctions: Record<string, Record<string, unknown>>;
         /** Map of multi-road intersections keyed by intersection ID. */
-        intersections: Record<string, Record<string, unknown>>;
+        intersections: Record<string, TrafficityIntersectionRecord>;
         /** Total unlocked placement quota per building type. */
         cumulativeBuildingCount: Record<string, number>;
         /** Active air pollution grid buffer (`undefined` on menus). */
         pollutionGrid?: TrafficityPollutionGrid;
+        /** SharedArrayBuffer traffic-light metadata (`5TAGW.ParallelIntersectionMetadata`). */
+        intersectionMetadata?: {
+            getCurrentPhaseId(intersectionId: number): number;
+            setCurrentPhaseId(intersectionId: number, phaseId: number): void;
+            getAreAmberLightsShowing(intersectionId: number): boolean;
+            setAreAmberLightsShowing(intersectionId: number, show: boolean): void;
+            getTimeRemainingInPhase(intersectionId: number): number;
+            setTimeRemainingInPhase(intersectionId: number, seconds: number): void;
+            carsPassedThrough?: Int32Array;
+        };
         /** SharedArrayBuffer resident metadata store. */
         parallelResidentMetadata?: unknown;
     }
@@ -520,6 +571,8 @@ declare global {
         mouseIsDown?: boolean;
         /** Whether a modal dialog is currently blocking world interaction. */
         isModalDialogOpen?: boolean;
+        /** Active UI mode (e.g. `{ mode: "intersection editing", intersectionId: number }`). */
+        uiMode?: { mode: string; intersectionId?: number; [key: string]: unknown };
         /** Currently held modifier/shortcut keys. */
         keysPressed?: Set<string>;
         /** Internal flag indicating 90-degree midpoint-to-midpoint snap is active. */
@@ -571,6 +624,32 @@ declare global {
         radius: number;
     }
 
+    /** Snapshot of a traffic-light intersection's live signal state. */
+    interface TrafficityTrafficLightStatus {
+        intersectionId: number;
+        currentPhaseId: number;
+        nextPhaseId: number;
+        timeRemainingSeconds: number;
+        areAmberLightsShowing: boolean;
+        laneStates: Record<number, "green" | "amber" | "red">;
+        carsPassedThrough: number;
+    }
+
+    /** Trafficity's intersection record stored in `saveState.intersections[id]`. */
+    interface TrafficityIntersectionRecord {
+        id: number;
+        phaseIds: number[];
+        phases: Record<number, { id: number; durationSeconds: number; laneEndsWithGreenLight: number[] }>;
+        roadEnds: Array<{
+            laneEnds: Array<{
+                lanePointLocator: { laneSectionId: number; pointIndex: number };
+                targetLaneSectionIds: number[];
+            }>;
+        }>;
+        sourceLaneIdEditOrder?: number[];
+        [key: string]: unknown;
+    }
+
     /** Typed exports for each official Trafficity module key in `TrafficityMods.game.MODULES`. */
     interface TrafficityModuleMap {
         BUILDING_DEFINITIONS: {
@@ -613,6 +692,45 @@ declare global {
         ROAD_SNAP: TrafficitySnapModule;
         ROAD_PLACEMENT: { getRoadConstructionActionWithPlacement(gameState: TrafficityGameState, startPoint: TrafficityRoadPointRef, endPoint: TrafficityRoadPointRef): TrafficityRoadConstructionResult };
         ROAD_CONSTRUCTION: { getRoadConstructionAction(gameState: TrafficityGameState, startPoint: TrafficityRoadPointRef, endPoint: TrafficityRoadPointRef): TrafficityRoadConstructionResult["constructionAction"] };
+        ROAD_CONFIRM: {
+            confirmDraftConstruction(gameState: TrafficityGameState, action: unknown, opts?: unknown): unknown;
+            confirmDraftRoadConstruction?(gameState: TrafficityGameState, ...args: unknown[]): unknown;
+        };
+        CONSTRUCTION_OVERLAPS: {
+            OVERLAP_DISTANCE_THRESHOLD: number;
+            OVERLAP_ELEVATION_THRESHOLD: number;
+            getConstructionOverlaps(gameState: TrafficityGameState, action: unknown): { existing: Record<string, unknown>; draft: Record<string, unknown> };
+            constructionHasExistingOverlap(gameState: TrafficityGameState, action: unknown): boolean;
+        };
+        JUNCTION_PATHS: {
+            computeJunctionPathSetFromConstruction(draft: unknown, laneSections: unknown, steps: unknown, newIds: unknown, drivingSide: string): { crossablePathSet: Record<string, unknown>; lockCount: number };
+            computeJunctionPathSet(draft: unknown, laneSections: unknown, drivingSide: string): { crossablePathSet: Record<string, unknown>; lockCount: number };
+            computeJunctionGroupPathSet(group: unknown[], laneSections: unknown, drivingSide: string): { crossablePathSet: Record<string, unknown>; lockCount: number };
+        };
+        CROSSABLE_LOCKS: {
+            assignCrossableLockIndices(allPaths: unknown[], laneSections: unknown, debugOut?: unknown[], allowMerge?: (a: unknown, b: unknown) => boolean): number;
+        };
+        CAR_CONSTANTS: { LOCK_RADIUS: number };
+        KEEP_CLEAR_CLASSIFY: { classifyKeepClearHalfAtLocator(locator: unknown, laneSections: unknown): "left" | "right" | null };
+        INTERSECTION_METADATA: { ParallelIntersectionMetadata: unknown; PARALLEL_INTERSECTION_MAX_INTERSECTIONS?: number };
+        TRAFFIC_LIGHT_HELPERS: {
+            shouldLaneShowAmber(intersection: TrafficityIntersectionRecord, laneSectionId: number, metadata: unknown): boolean;
+            canSourceLaneProceedThroughIntersection(intersection: TrafficityIntersectionRecord, laneSectionId: number, metadata: unknown): boolean;
+        };
+        INTERSECTION_CONNECTIONS: {
+            generateSourceLaneColorMap(gameState: TrafficityGameState, intersectionId: number): Map<number, number>;
+            addIntersectionLaneConnection(gameState: TrafficityGameState, intersectionId: number, sourceLaneId: number, targetLaneId: number): boolean;
+            removeIntersectionLaneConnection(gameState: TrafficityGameState, intersectionId: number, sourceLaneId: number, targetLaneId: number): void;
+            removeAllTargetLanesForSourceLane(gameState: TrafficityGameState, intersectionId: number, sourceLaneId: number): void;
+            createIntersectionConnectionCurvePointsWithConnectDirectedPoints(x1: number, y1: number, a1: number, x2: number, y2: number, a2: number): Array<{ x: number; y: number; a: number }>;
+        };
+        INTERSECTION_GRAPHICS: {
+            updateIntersectionTrafficLightCircles(gameState: TrafficityGameState, intersection: TrafficityIntersectionRecord): void;
+            updateIntersectionGraphics(gameState: TrafficityGameState, intersection: TrafficityIntersectionRecord, handleEvent?: unknown): void;
+        };
+        INTERSECTION_PATHS: {
+            updateIntersectionConnectionPaths(laneSections: unknown, intersection: TrafficityIntersectionRecord, gameState?: TrafficityGameState): void;
+        };
         ROUNDABOUT_PLACEMENT: {
             getPlaceRoundaboutResultForSize(gameState: TrafficityGameState, center: { x: number; y: number }, size: string): TrafficityRoundaboutResult;
             evaluatePlaceRoundaboutDraftPlacement(...args: unknown[]): { isPlacementBlocked: boolean; blockedReasonLabel?: string | null };
@@ -678,6 +796,37 @@ declare global {
     interface TrafficityGameFacade {
         /** Official map of human-readable module names to Trafficity Parcel module IDs. */
         readonly MODULES: Readonly<Record<TrafficityModuleName, string>>;
+        /** Official map of human-readable HUD/UI container slot names to Trafficity DOM selectors. */
+        readonly UI_CONTAINERS: Readonly<{
+            "top-right": ".top-right-controls";
+            "top-left": ".top-left-overlays-control";
+            "top-center": ".top-pack-progress-center-stack";
+            "toolbar": ".toolbar-container";
+            "pill-dock": "#tmod-pill-dock";
+            "map": "#pixi";
+        }>;
+        /** Resolve a native Trafficity HUD/UI container element by semantic slot name (from `game.UI_CONTAINERS`) or raw CSS selector. */
+        getUiContainer(slot: TrafficityUiContainerSlot | (string & {})): HTMLElement | null;
+        /** Official map of Trafficity map-overlay view mode constants (`NORMAL`, `POLLUTION`, `CAR_NOISE`, `TRAFFIC_FLOW`, `HAPPINESS`, etc.). */
+        readonly VIEWS: Readonly<{
+            NORMAL: "normal";
+            POLLUTION: "pollution";
+            CAR_NOISE: "car-noise";
+            STREET_NOISE: "street-noise";
+            HIGHWAY_NOISE: "highway-noise";
+            TRAFFIC_JAM_NOISE: "traffic-jam-noise";
+            TRAFFIC_FLOW: "traffic-flow";
+            HAPPINESS: "happiness";
+            AWAITING_FIRST_TRIP: "awaiting-first-trip";
+        }>;
+        /** Return the active map-overlay view mode (`saveState.viewMode`), or `null` if no city is loaded. */
+        getViewMode(): TrafficityViewMode | null;
+        /** Return the intersection currently open in Trafficity's intersection editor, or `null`. */
+        getEditingIntersection(): TrafficityIntersectionRecord | null;
+        /** Read the live signal status (active phase, countdown, amber state, and per-lane green/amber/red) for an intersection. */
+        getTrafficLightStatus(intersectionId: number): TrafficityTrafficLightStatus | null;
+        /** Immediately switch an intersection to `phaseId` (or trigger its amber lead-in when `{ amberOnly: true }`) and refresh traffic-light circles. */
+        setTrafficLightPhase(intersectionId: number, phaseId: number, options?: { durationSeconds?: number; amberOnly?: boolean }): boolean;
         /** Subscribe to a high-level game lifecycle event. Returns an unsubscribe function. */
         on<K extends keyof TrafficityGameEventMap>(event: K, handler: TrafficityGameEventMap[K]): () => void;
         /** Resolve a typed internal Trafficity module by official `game.MODULES` name. */
@@ -815,6 +964,9 @@ declare global {
         /** Redraw the pollution overlay bitmap from `saveState.pollutionGrid` immediately if active. */
         refreshPollutionOverlay(): void;
 
+        /** Restore `pollutionGrid.pollutionValues` from the un-scrubbed raw diffusion buffer, re-run `onPollutionDiffusion` handlers, and refresh the pollution overlay. */
+        reapplyPollutionMitigation(): void;
+
         /** Return current city money balance, or `null` if no city is loaded. */
         getMoney(): number | null;
 
@@ -873,7 +1025,12 @@ declare global {
         onPollutionDiffusion(
             handler: (
                 pollutionGrid: TrafficityPollutionGrid,
-                context: { saveState: TrafficitySaveState; cellSize: number; getBuildingDefinition: (type: string) => TrafficityBuildingDefinition | null },
+                context: {
+                    saveState: TrafficitySaveState;
+                    cellSize: number;
+                    getBuildingDefinition: (type: string) => TrafficityBuildingDefinition | null;
+                    rawValues?: Float32Array | null;
+                },
             ) => void,
         ): () => void;
 
@@ -1138,9 +1295,12 @@ declare global {
         /** Persist JSON configuration for `modId` to `mods-config.json`. */
         setConfig(modId: string, config: Record<string, unknown>): Promise<void>;
 
-        /** Mount or update an isolated HUD/overlay container (`#tmod-overlay-<id>`) that blocks click/wheel bleed into the canvas. Returns the host element when mounted synchronously, or `null` if deferred until `DOMContentLoaded`. */
-        /** Mounts an isolated overlay element; pass `{ dock: true }` to align it right-to-left inside the bottom-right pill dock. */
-        addOverlay(id: string, content: string | Node, options?: { dock?: boolean }): HTMLDivElement | null;
+        /**
+         * Mount or update an isolated HUD/overlay container (`#tmod-overlay-<id>`) that blocks click/wheel bleed into the canvas.
+         * Pass `{ slot: "top-right" | "top-left" | "top-center" | "toolbar" | "pill-dock" | "map" }` (or a CSS selector) to mount directly inside a native game HUD container with automatic remount handling, or `{ dock: true }` as shorthand for `{ slot: "pill-dock" }`.
+         * Returns the host element when mounted synchronously, or `null` if deferred until `DOMContentLoaded`.
+         */
+        addOverlay(id: string, content: string | Node, options?: TrafficityAddOverlayOptions): HTMLDivElement | null;
     }
 
     interface Window {

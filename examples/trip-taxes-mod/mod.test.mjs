@@ -65,11 +65,12 @@ test("setupTripTaxes credits satisfied trips, debits unsatisfied trips, and floo
   let completeHandler = null;
   let readyHandler = null;
   let overlayHtml = "";
+  let overlayOpts = null;
   let money = 8;
 
   const mods = {
     getConfig: (_id, d) => ({ ...d }),
-    addOverlay: (_id, html) => { overlayHtml = String(html); },
+    addOverlay: (_id, html, opts) => { overlayHtml = String(html); overlayOpts = opts ?? null; },
   };
   const game = {
     on: (ev, fn) => { if (ev === "ready") readyHandler = fn; return () => {}; },
@@ -81,6 +82,8 @@ test("setupTripTaxes credits satisfied trips, debits unsatisfied trips, and floo
   setupTripTaxes(mods, game);
   readyHandler();
   assert.match(overlayHtml, /\+\$0 \(0 trips\)/);
+  assert.deepEqual(overlayOpts, { slot: "top-right" });
+  assert.doesNotMatch(overlayHtml, /position:\s*fixed/);
 
   completeHandler({ journeyCategory: "commercial", satisfaction: 0.5 });
   assert.equal(money, 11);

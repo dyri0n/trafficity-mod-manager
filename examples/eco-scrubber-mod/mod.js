@@ -1,21 +1,23 @@
 const MOD_ID = "eco-scrubber";
 const CYAN_RING_COLOR = 0x00e5ff;
+const DERIVED_START_CUTOFF = 0.2;
+const OVERLAY_SUBSAMPLE = 4;
 
 /** @type {Readonly<Record<string, number>>} */
 export const STRENGTH_BY_LEVEL = Object.freeze({
-  low: 0.55,
-  medium: 0.65,
-  high: 0.75,
+  low: 0.36,
+  medium: 0.46,
+  high: 0.56,
 });
 
 const DEFAULTS = {
   quota: 3,
-  scrub_radius: 450,
+  scrub_radius: 900,
   scrub_strength: "medium",
-  custom_scrub_strength: 0.65,
-  scrub_falloff: 0,
+  custom_scrub_strength: 0.46,
+  scrub_falloff: 1,
   inner_radius_fraction: 0.5,
-  falloff_curve: "linear",
+  falloff_curve: "cosine",
 };
 
 /** @param {unknown} v */
@@ -47,6 +49,7 @@ export const computeFalloffFactor = (dist, radius, falloff = 0, innerFraction = 
   if (dist <= innerR) return 1;
 
   const t = Math.min(1, (dist - innerR) / Math.max(1e-6, radius - innerR));
+  if (curve === "cosine") return Math.max(0, 1 - f * (0.5 - 0.5 * Math.cos(Math.PI * t)));
   if (curve === "quadratic") return Math.max(0, 1 - f * (t * t));
   if (curve === "exponential") return Math.max(0, 1 - f * ((Math.exp(3 * t) - 1) / (Math.exp(3) - 1)));
   if (curve === "step") return Math.max(0, 1 - f);
@@ -67,7 +70,7 @@ export const formatEcoScrubberTooltip = (cfg) => {
   const levelText = mode in STRENGTH_BY_LEVEL
     ? `${mode} pollution`
     : `up to ${baseStrength.toFixed(2)} pollution`;
-  const overlapHint = baseStrength >= 0.75
+  const overlapHint = baseStrength >= STRENGTH_BY_LEVEL.high
     ? ""
     : " Overlap 2+ towers for high.";
   const falloffHint = falloff > 0 ? ` (${curve} falloff)` : "";
@@ -124,17 +127,44 @@ export const buildEcoScrubberExtrusions = (width, depth) => {
 };
 
 /**
- * Cleans air pollution ONLY inside Eco-Scrubber circles:
- * - Preserves polluting-building source cells so buildings still emit normally outside the radius.
- * - Sums effective mitigation across overlapping towers (`baseStrength * falloffFactor`).
- * - Clears cells whose pollution <= totalMitigation; higher pollution stays >= 0.42 (above full cutoff)
- *   until enough towers overlap.
+ * Bilinearly samples a coarse pollution grid at fractional cell coordinates `(fx, fy)`.
+ * @param {Float32Array | number[]} values
+ * @param {number} gw
+ * @param {number} gh
+ * @param {number} fx
+ * @param {number} fy
+ */
+export const sampleBilinearPollution = (values, gw, gh, fx, fy) => {
+  if (!(gw > 0) || !(gh > 0)) return 0;
+  const cx = Math.max(0, Math.min(gw - 1, fx));
+  const cy = Math.max(0, Math.min(gh - 1, fy));
+  const x0 = Math.floor(cx);
+  const y0 = Math.floor(cy);
+  const x1 = Math.min(gw - 1, x0 + 1);
+  const y1 = Math.min(gh - 1, y0 + 1);
+  const tx = cx - x0;
+  const ty = cy - y0;
+  const v00 = values[y0 * gw + x0] || 0;
+  const v10 = values[y0 * gw + x1] || 0;
+  const v01 = values[y1 * gw + x0] || 0;
+  const v11 = values[y1 * gw + x1] || 0;
+  const top = v00 + (v10 - v00) * tx;
+  const bottom = v01 + (v11 - v01) * tx;
+  return top + (bottom - top) * ty;
+};
+
+/**
+ * Mitigates air pollution inside Eco-Scrubber circles using linear subtraction:
+ * `effective = Math.max(0, rawPollution - totalMitigation)`.
+ * When `rawValues` is provided (from loader's raw diffusion buffer), polluter sources continue
+ * diffusing naturally while the mitigated output is written to `pollutionGrid.pollutionValues`.
  * @param {TrafficitySaveState | null | undefined} saveState
  * @param {{ radius?: number, baseStrength?: number, falloff?: number, innerFraction?: number, curve?: string } | undefined} options
  * @param {number} [cellSize]
  * @param {((type: string) => TrafficityBuildingDefinition | null) | null} [getDef]
+ * @param {Float32Array | null} [rawValues]
  */
-export const scrubPollutionAroundBuildings = (saveState, options, cellSize = 40, getDef = null) => {
+export const scrubPollutionAroundBuildings = (saveState, options, cellSize = 80, getDef = null, rawValues = null) => {
   const radius = options?.radius ?? DEFAULTS.scrub_radius;
   const baseStrength = options?.baseStrength ?? STRENGTH_BY_LEVEL.medium;
   const falloff = options?.falloff ?? 0;
@@ -149,28 +179,33 @@ export const scrubPollutionAroundBuildings = (saveState, options, cellSize = 40,
   const scrubbers = allBuildings.filter((b) => b?.type === MOD_ID && b.footprint);
   if (scrubbers.length === 0) return 0;
 
+  const count = typeof grid.getCellCount === "function" ? grid.getCellCount() : grid.pollutionValues.length;
+  const source = rawValues && rawValues.length === count ? rawValues : grid.pollutionValues;
+  const preserveSourceCells = source === grid.pollutionValues;
+
   const polluterCellKeys = new Set();
-  for (const b of allBuildings) {
-    if (!b?.footprint || b.type === MOD_ID) continue;
-    const def = typeof getDef === "function" ? getDef(b.type) : null;
-    if (def && def.pollutionOutput !== "none") {
-      const px = Math.floor(Math.round(b.footprint.centerX) / cellSize);
-      const py = Math.floor(Math.round(b.footprint.centerY) / cellSize);
-      polluterCellKeys.add(`${px},${py}`);
+  if (preserveSourceCells) {
+    for (const b of allBuildings) {
+      if (!b?.footprint || b.type === MOD_ID) continue;
+      const def = typeof getDef === "function" ? getDef(b.type) : null;
+      if (def && def.pollutionOutput !== "none") {
+        const px = Math.floor(Math.round(b.footprint.centerX) / cellSize);
+        const py = Math.floor(Math.round(b.footprint.centerY) / cellSize);
+        polluterCellKeys.add(`${px},${py}`);
+      }
     }
   }
 
   const r2 = radius * radius;
-  const count = typeof grid.getCellCount === "function" ? grid.getCellCount() : grid.pollutionValues.length;
   let cleanedCells = 0;
 
   for (let idx = 0; idx < count; idx++) {
-    const val = grid.pollutionValues[idx];
-    if (!(val > 0)) continue;
+    const rawVal = source[idx];
+    if (!(rawVal > 0)) continue;
 
     const cx = typeof grid.getCellXFromIndex === "function" ? grid.getCellXFromIndex(idx) : 0;
     const cy = typeof grid.getCellYFromIndex === "function" ? grid.getCellYFromIndex(idx) : 0;
-    if (polluterCellKeys.has(`${cx},${cy}`)) continue;
+    if (preserveSourceCells && polluterCellKeys.has(`${cx},${cy}`)) continue;
 
     const wx = (cx + 0.5) * cellSize;
     const wy = (cy + 0.5) * cellSize;
@@ -187,12 +222,8 @@ export const scrubPollutionAroundBuildings = (saveState, options, cellSize = 40,
     }
     if (!(totalMitigation > 0)) continue;
 
-    // Keep insufficiently mitigated pollution above Trafficity's 0.40 full-cutoff until 2+ towers overlap
-    const nextVal = totalMitigation >= val
-      ? 0
-      : Math.max(0.42, val - totalMitigation * 0.45);
-
-    if (nextVal < val) {
+    const nextVal = Math.max(0, rawVal - totalMitigation);
+    if (nextVal !== grid.pollutionValues[idx]) {
       grid.pollutionValues[idx] = nextVal;
       cleanedCells++;
     }
@@ -280,13 +311,16 @@ export default function setupEcoScrubber(mods, game) {
       values &&
       typeof game.createGridOverlaySprite === "function"
     ) {
+      const overlayW = gw * OVERLAY_SUBSAMPLE;
+      const overlayH = gh * OVERLAY_SUBSAMPLE;
+      const pxSize = cellSize / OVERLAY_SUBSAMPLE;
       if (
         !cyanAuraOverlay ||
         cyanAuraOverlay.sprite?.destroyed ||
-        cyanAuraOverlay.canvas.width !== gw ||
-        cyanAuraOverlay.canvas.height !== gh
+        cyanAuraOverlay.canvas.width !== overlayW ||
+        cyanAuraOverlay.canvas.height !== overlayH
       ) {
-        cyanAuraOverlay = game.createGridOverlaySprite(gw, gh, cellSize);
+        cyanAuraOverlay = game.createGridOverlaySprite(overlayW, overlayH, pxSize);
         if (cyanAuraOverlay) {
           pollutionViz.addChild(cyanAuraOverlay.sprite);
         }
@@ -296,36 +330,47 @@ export default function setupEcoScrubber(mods, game) {
         data.fill(0);
         if (scrubbers.length > 0) {
           const r2 = scrubRadius * scrubRadius;
-          /** @type {Map<number, number>} */
-          const cellStrength = new Map();
+          const edgeFadeWidth = Math.max(pxSize, 20);
+          /** @type {Map<number, { strength: number, edgeFade: number, wx: number, wy: number }>} */
+          const pixelCoverage = new Map();
           for (const b of scrubbers) {
-            const minCx = Math.max(0, Math.floor((b.footprint.centerX - scrubRadius) / cellSize));
-            const maxCx = Math.min(gw - 1, Math.ceil((b.footprint.centerX + scrubRadius) / cellSize));
-            const minCy = Math.max(0, Math.floor((b.footprint.centerY - scrubRadius) / cellSize));
-            const maxCy = Math.min(gh - 1, Math.ceil((b.footprint.centerY + scrubRadius) / cellSize));
-            for (let cy = minCy; cy <= maxCy; cy++) {
-              const wy = (cy + 0.5) * cellSize;
-              for (let cx = minCx; cx <= maxCx; cx++) {
-                const wx = (cx + 0.5) * cellSize;
+            const minPx = Math.max(0, Math.floor((b.footprint.centerX - scrubRadius) / pxSize));
+            const maxPx = Math.min(overlayW - 1, Math.ceil((b.footprint.centerX + scrubRadius) / pxSize));
+            const minPy = Math.max(0, Math.floor((b.footprint.centerY - scrubRadius) / pxSize));
+            const maxPy = Math.min(overlayH - 1, Math.ceil((b.footprint.centerY + scrubRadius) / pxSize));
+            for (let py = minPy; py <= maxPy; py++) {
+              const wy = (py + 0.5) * pxSize;
+              for (let px = minPx; px <= maxPx; px++) {
+                const wx = (px + 0.5) * pxSize;
                 const dx = wx - b.footprint.centerX;
                 const dy = wy - b.footprint.centerY;
                 const d2 = dx * dx + dy * dy;
                 if (d2 > r2) continue;
-                const factor = computeFalloffFactor(Math.sqrt(d2), scrubRadius, scrubOpts.falloff, scrubOpts.innerFraction, scrubOpts.curve);
+                const d = Math.sqrt(d2);
+                const factor = computeFalloffFactor(d, scrubRadius, scrubOpts.falloff, scrubOpts.innerFraction, scrubOpts.curve);
                 if (!(factor > 0)) continue;
-                const idx = cy * gw + cx;
-                cellStrength.set(idx, (cellStrength.get(idx) || 0) + scrubOpts.baseStrength * factor);
+                const edgeFade = clamp01((scrubRadius - d) / edgeFadeWidth);
+                const pIdx = py * overlayW + px;
+                const existing = pixelCoverage.get(pIdx);
+                const addStrength = scrubOpts.baseStrength * factor;
+                if (existing) {
+                  existing.strength += addStrength;
+                  if (edgeFade > existing.edgeFade) existing.edgeFade = edgeFade;
+                } else {
+                  pixelCoverage.set(pIdx, { strength: addStrength, edgeFade, wx, wy });
+                }
               }
             }
           }
 
-          for (const [idx, strength] of cellStrength) {
-            const val = values[idx] ?? 0;
-            if (val > 0.2) continue; // Red overlay is still active here; keep cyan transparent for clean diverging edge
-            const net = strength - val;
-            if (!(net > 0)) continue;
-            const alpha = Math.min(0.48, 0.1 + (net / 1.3) * 0.38);
-            const p = idx * 4;
+          for (const [pIdx, cov] of pixelCoverage) {
+            const val = sampleBilinearPollution(values, gw, gh, cov.wx / cellSize - 0.5, cov.wy / cellSize - 0.5);
+            if (val >= DERIVED_START_CUTOFF) continue; // Red overlay active; neutral transparent boundary at 0.20
+            const cleanFactor = clamp01((DERIVED_START_CUTOFF - val) / DERIVED_START_CUTOFF);
+            const strengthFactor = clamp01(cov.strength / (STRENGTH_BY_LEVEL.medium * 2));
+            const alpha = Math.min(0.48, (0.14 + strengthFactor * 0.34) * cleanFactor * cov.edgeFade);
+            if (!(alpha > 0.004)) continue;
+            const p = pIdx * 4;
             data[p] = 0;
             data[p + 1] = 229;
             data[p + 2] = 255;
@@ -343,23 +388,29 @@ export default function setupEcoScrubber(mods, game) {
         pollutionViz.addChild(pollutionMapOverlay);
       }
       pollutionMapOverlay.clear();
+      const innerR = scrubOpts.falloff > 0 ? scrubRadius * scrubOpts.innerFraction : 0;
       for (const b of scrubbers) {
         pollutionMapOverlay
           .circle(b.footprint.centerX, b.footprint.centerY, scrubRadius)
-          .stroke({ width: 3, color: CYAN_RING_COLOR, alpha: 0.75 });
+          .stroke({ width: 2.5, color: CYAN_RING_COLOR, alpha: scrubOpts.falloff > 0 ? 0.45 : 0.75 });
+        if (innerR > 0 && innerR < scrubRadius) {
+          pollutionMapOverlay
+            .circle(b.footprint.centerX, b.footprint.centerY, innerR)
+            .stroke({ width: 2, color: CYAN_RING_COLOR, alpha: 0.75 });
+        }
       }
     }
   };
 
   /**
    * @param {TrafficitySaveState | null | undefined} saveState
-   * @param {{ cellSize?: number, getBuildingDefinition?: (type: string) => TrafficityBuildingDefinition | null }} [ctx]
+   * @param {{ cellSize?: number, getBuildingDefinition?: (type: string) => TrafficityBuildingDefinition | null, rawValues?: Float32Array | null }} [ctx]
    */
   const runScrub = (saveState, ctx = {}) => {
     if (!saveState) return 0;
     const resolvedCellSize = ctx.cellSize || game.getPollutionConfig().cellSize;
     const resolvedGetDef = ctx.getBuildingDefinition || game.getBuildingDefinition;
-    const cleaned = scrubPollutionAroundBuildings(saveState, scrubOpts, resolvedCellSize, resolvedGetDef);
+    const cleaned = scrubPollutionAroundBuildings(saveState, scrubOpts, resolvedCellSize, resolvedGetDef, ctx.rawValues ?? null);
     if (cleaned > 0 && typeof game.refreshPollutionOverlay === "function") {
       game.refreshPollutionOverlay();
     }
@@ -383,10 +434,17 @@ export default function setupEcoScrubber(mods, game) {
     getExtrusions: buildEcoScrubberExtrusions,
     onPlace: (gameState) => {
       activeSaveState = gameState.saveState;
-      runScrub(gameState.saveState);
+      if (typeof game.reapplyPollutionMitigation === "function") {
+        game.reapplyPollutionMitigation();
+      } else {
+        runScrub(gameState.saveState);
+      }
     },
     onDelete: (gameState) => {
       activeSaveState = gameState.saveState;
+      if (typeof game.reapplyPollutionMitigation === "function") {
+        game.reapplyPollutionMitigation();
+      }
       syncPollutionMapOverlay(gameState.saveState);
     },
     onRenderWorld: (parts, building, gameState) => {

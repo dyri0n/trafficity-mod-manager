@@ -2,7 +2,7 @@
   "name": "trafficity-mod-manager",
   "version": "1.4.6-beta",
   "trafficity": {
-    "testedGameRelease": "trafficity@1.0.0+69b06d11dd"
+    "testedGameRelease": "trafficity@1.0.0+e21286ff41"
   },
   "description": "Lightweight mod manager, extensible game facade, ASAR patcher, and Qt6 Quick desktop UI for Trafficity",
   "type": "module",

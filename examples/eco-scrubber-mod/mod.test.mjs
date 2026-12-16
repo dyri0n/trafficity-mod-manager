@@ -10,6 +10,7 @@ import setupEcoScrubber, {
   computeFalloffFactor,
   formatEcoScrubberTooltip,
   resolveScrubStrength,
+  sampleBilinearPollution,
   scrubPollutionAroundBuildings,
 } from "./mod.js";
 
@@ -37,19 +38,24 @@ test("eco-scrubber manifest and settings.toml schema are valid", () => {
     "falloff_curve",
   ]);
   const vals = extractConfigValues(rawToml);
-  assert.equal(vals.scrub_radius, 450);
+  assert.equal(vals.scrub_radius, 900);
   assert.equal(vals.scrub_strength, "medium");
-  assert.equal(vals.scrub_falloff, 0);
+  assert.equal(vals.scrub_falloff, 1);
+  assert.equal(vals.inner_radius_fraction, 0.5);
+  assert.equal(vals.falloff_curve, "cosine");
 });
 
 test("resolveScrubStrength and computeFalloffFactor handle presets, custom decimals, and curves", () => {
-  assert.equal(resolveScrubStrength({ scrub_strength: "low" }), 0.55);
-  assert.equal(resolveScrubStrength({ scrub_strength: "medium" }), 0.65);
-  assert.equal(resolveScrubStrength({ scrub_strength: "high" }), 0.75);
+  assert.equal(resolveScrubStrength({ scrub_strength: "low" }), 0.36);
+  assert.equal(resolveScrubStrength({ scrub_strength: "medium" }), 0.46);
+  assert.equal(resolveScrubStrength({ scrub_strength: "high" }), 0.56);
   assert.equal(resolveScrubStrength({ scrub_strength: "custom", custom_scrub_strength: 0.42 }), 0.42);
 
   assert.equal(computeFalloffFactor(200, 225, 0, 0.5, "linear"), 1);
   assert.equal(computeFalloffFactor(100, 225, 0.8, 0.5, "linear"), 1); // inside inner core (<= 112.5)
+  assert.equal(computeFalloffFactor(450, 900, 1.0, 0.5, "cosine"), 1); // inner-half boundary
+  assert.ok(Math.abs(computeFalloffFactor(675, 900, 1.0, 0.5, "cosine") - 0.5) < 1e-9); // midpoint of outer half
+  assert.ok(Math.abs(computeFalloffFactor(900, 900, 1.0, 0.5, "cosine") - 0) < 1e-9); // outer edge
   assert.ok(computeFalloffFactor(168.75, 225, 1.0, 0.5, "quadratic") > computeFalloffFactor(168.75, 225, 1.0, 0.5, "linear"));
   assert.ok(Math.abs(computeFalloffFactor(200, 225, 0.6, 0.5, "step") - 0.4) < 1e-9);
 });
@@ -62,18 +68,19 @@ test("buildEcoScrubberExtrusions generates terraced base and cylindrical purifie
   assert.equal(extrusions[2].points.length, 24);
 });
 
-test("scrubPollutionAroundBuildings cleans low/medium in area, preserves polluter source, and requires two scrubbers for high", () => {
-  // Cell 0 (80,80): medium 0.65 inside 1 scrubber -> cleared
-  // Cell 1 (120,80): high 0.75 inside 1 scrubber -> stays >= 0.42
-  // Cell 2 (200,80): high 0.75 inside 2 scrubbers -> cleared
-  // Cell 3 (400,80): polluter source cell inside scrubber -> preserved
-  // Cell 4 (2000,80): distant cell outside radius -> untouched
-  const values = new Float32Array([0.65, 0.75, 0.75, 0.75, 0.75]);
+test("scrubPollutionAroundBuildings mitigates pollution linearly against 0.20 cutoff and preserves rawValues", () => {
+  // Cell 0 (200,160): medium 0.65 inside 1 scrubber (0.46) -> 0.19 (< 0.20 cutoff)
+  // Cell 1 (120,160): high 0.75 inside 1 scrubber (0.46) -> 0.29 (visible light-red band 0.20..0.40)
+  // Cell 2 (440,160): high 0.75 inside 2 scrubbers (0.92) -> 0
+  // Cell 3 (840,160): polluter source cell inside scrubber 2 -> mitigated in pollutionValues, untouched in rawValues
+  // Cell 4 (4040,160): distant cell outside radius -> untouched
+  const raw = new Float32Array([0.65, 0.75, 0.75, 0.75, 0.75]);
+  const values = new Float32Array(raw);
   const saveState = {
     buildings: {
-      1: { id: 1, type: "eco-scrubber", footprint: { centerX: 100, centerY: 80 } },
-      2: { id: 2, type: "eco-scrubber", footprint: { centerX: 350, centerY: 80 } },
-      3: { id: 3, type: "steel-mill", footprint: { centerX: 400, centerY: 80 } },
+      1: { id: 1, type: "eco-scrubber", footprint: { centerX: 200, centerY: 160 } },
+      2: { id: 2, type: "eco-scrubber", footprint: { centerX: 640, centerY: 160 } },
+      3: { id: 3, type: "steel-mill", footprint: { centerX: 840, centerY: 160 } },
     },
     pollutionGrid: {
       pollutionValues: values,
@@ -86,16 +93,25 @@ test("scrubPollutionAroundBuildings cleans low/medium in area, preserves pollute
 
   const cleaned = scrubPollutionAroundBuildings(
     saveState,
-    { radius: 225, baseStrength: 0.65, falloff: 0, innerFraction: 0.5, curve: "linear" },
-    40,
+    { radius: 450, baseStrength: 0.46, falloff: 0, innerFraction: 0.5, curve: "linear" },
+    80,
     getDef,
+    raw,
   );
-  assert.equal(cleaned, 3);
-  assert.equal(values[0], 0);
-  assert.ok(values[1] >= 0.42, `high pollution with 1 scrubber should stay >= 0.42, got ${values[1]}`);
+  assert.equal(cleaned, 4);
+  assert.ok(values[0] < 0.2, `medium with 1 scrubber should be < 0.20, got ${values[0]}`);
+  assert.ok(values[1] > 0.25 && values[1] < 0.35, `high with 1 scrubber should be in light-red band (0.25..0.35), got ${values[1]}`);
   assert.equal(values[2], 0);
-  assert.equal(values[3], Math.fround(0.75));
+  assert.ok(values[3] > 0.25 && values[3] < 0.35, `polluter cell mitigated in output, got ${values[3]}`);
+  assert.equal(raw[3], Math.fround(0.75), "raw diffusion buffer must remain unmodified");
   assert.equal(values[4], Math.fround(0.75));
+});
+
+test("sampleBilinearPollution interpolates smoothly between cell centers", () => {
+  const grid = new Float32Array([0.0, 0.4, 0.2, 0.6]);
+  assert.ok(Math.abs(sampleBilinearPollution(grid, 2, 2, 0, 0) - 0.0) < 1e-6);
+  assert.ok(Math.abs(sampleBilinearPollution(grid, 2, 2, 1, 1) - 0.6) < 1e-6);
+  assert.ok(Math.abs(sampleBilinearPollution(grid, 2, 2, 0.5, 0.5) - 0.3) < 1e-6);
 });
 
 test("computeBuildingScrubStats counts scrubbers and formats efficiency up to 1 decimal", () => {
@@ -162,9 +178,9 @@ test("setupEcoScrubber registers building, cyan selection ring, dynamic tooltip,
 
   diffusionHandler(st.pollutionGrid, {
     saveState: st,
-    cellSize: 40,
+    cellSize: 80,
     getBuildingDefinition: () => ({ pollutionOutput: "none" }),
   });
-  assert.equal(st.pollutionGrid.pollutionValues[0], 0);
+  assert.ok(st.pollutionGrid.pollutionValues[0] < 0.2);
   assert.match(formatEcoScrubberTooltip({ scrub_radius: 450, scrub_strength: "medium", scrub_falloff: 0.5, falloff_curve: "quadratic" }), /quadratic falloff/);
 });

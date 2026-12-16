@@ -98,13 +98,14 @@ export default function setupTripTaxes(mods, game) {
   const renderHud = () => {
     if (!showHud || typeof mods.addOverlay !== "function") return;
     const sign = netEarned >= 0 ? "+" : "-";
-    const color = netEarned >= 0 ? "#4ade80" : "#f87171";
+    const color = netEarned >= 0 ? "#22c55e" : "#ef4444";
     const penText = penaltyCount > 0 ? ` | ${penaltyCount} penalties` : "";
     mods.addOverlay(
       MOD_ID,
-      `<div style="position:fixed;top:64px;right:14px;background:rgba(15,19,26,0.82);color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:6px 10px;font-family:var(--font-family,sans-serif);font-size:12px;pointer-events:auto;">` +
+      `<div style="background:var(--ui-frost-bg-strong,rgba(15,19,26,0.85));backdrop-filter:blur(8px);color:var(--ui-text-color,#e2e8f0);box-shadow:var(--ui-chrome-shadow,0 2px 8px rgba(0,0,0,0.35));border-radius:8px;padding:6px 10px;font-family:var(--font-family,sans-serif);font-size:12px;white-space:nowrap;">` +
         `<strong style="color:${color};">Trip Taxes:</strong> ${sign}$${Math.abs(netEarned)} (${tripsTaxed} trips${penText})` +
         `</div>`,
+      { slot: "top-right" },
     );
   };
 

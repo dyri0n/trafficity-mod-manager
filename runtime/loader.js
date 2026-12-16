@@ -28,7 +28,7 @@
     /** Fallback modloader version (overridden at runtime by `/api/mods` `modloaderVersion`). */
     let modloaderVersion = "1.4.6-beta";
     /** Latest Trafficity game build (`dist/error-reporting.json` `release`) verified against this loader (overridden at runtime by `/api/mods` `testedGameRelease`). */
-    const TESTED_GAME_RELEASE = "trafficity@1.0.0+69b06d11dd";
+    const TESTED_GAME_RELEASE = "trafficity@1.0.0+e21286ff41";
     /** @type {{ modsDir: string, mods: TrafficityCatalogMod[], gameRelease?: string | null, modloaderVersion?: string | null, testedGameRelease?: string | null }} */
     let catalog = { modsDir: "", mods: [] };
     /** @type {{ updateAvailable?: boolean, currentVersion?: string | null, latestVersion?: string | null } | null} */
@@ -352,7 +352,7 @@
     const buildingTooltipLines = new Map();
     /** @type {Set<(context: { building: TrafficityBuildingRecord, buildingDefinition: TrafficityBuildingDefinition | null, saveState: TrafficitySaveState, gameState: TrafficityGameState }) => string | TrafficityBuildingViewPanelSection | Array<string | TrafficityBuildingViewPanelSection> | null | undefined>} */
     const buildingViewPanelProviders = new Set();
-    /** @type {Set<(pollutionGrid: TrafficityPollutionGrid, context: { saveState: TrafficitySaveState, cellSize: number, getBuildingDefinition: (type: string) => TrafficityBuildingDefinition | null }) => void>} */
+    /** @type {Set<(pollutionGrid: TrafficityPollutionGrid, context: { saveState: TrafficitySaveState, cellSize: number, getBuildingDefinition: (type: string) => TrafficityBuildingDefinition | null, rawValues?: Float32Array | null }) => void>} */
     const pollutionDiffusionHandlers = new Set();
     /** @type {Set<Parameters<TrafficityGameFacade["onJourneyComplete"]>[0]>} */
     const journeyCompleteHandlers = new Set();
@@ -595,6 +595,25 @@
         });
     };
 
+    /** @type {WeakMap<TrafficityPollutionGrid, Float32Array>} */
+    const rawPollutionBuffers = new WeakMap();
+
+    /** @param {TrafficityPollutionGrid} pollutionGrid */
+    const runPollutionDiffusionHandlers = (pollutionGrid) => {
+        const saveState = g.__trafficityGameState?.saveState;
+        if (!saveState || pollutionGrid !== saveState.pollutionGrid) return;
+        const { cellSize } = game.getPollutionConfig();
+        const rawValues = rawPollutionBuffers.get(pollutionGrid) || null;
+        for (const handler of pollutionDiffusionHandlers) {
+            handler(pollutionGrid, {
+                saveState,
+                cellSize,
+                getBuildingDefinition: game.getBuildingDefinition,
+                rawValues,
+            });
+        }
+    };
+
     const ensurePollutionDiffusionHook = () => {
         if (pollutionDiffusionHooked) return;
         const difMod = game.requireModule("POLLUTION_DIFFUSION");
@@ -602,19 +621,42 @@
         pollutionDiffusionHooked = true;
         const origDiffuse = difMod.updatePollutionDiffusion;
         overrideExport(difMod, "updatePollutionDiffusion", (/** @type {TrafficityPollutionGrid} */ pollutionGrid) => {
-            origDiffuse(pollutionGrid);
-            const saveState = g.__trafficityGameState?.saveState;
-            if (!saveState || pollutionGrid !== saveState.pollutionGrid) return;
-            const { cellSize } = game.getPollutionConfig();
-            for (const handler of pollutionDiffusionHandlers) {
-                handler(pollutionGrid, {
-                    saveState,
-                    cellSize,
-                    getBuildingDefinition: game.getBuildingDefinition,
-                });
+            const values = pollutionGrid?.pollutionValues;
+            if (values && pollutionDiffusionHandlers.size > 0) {
+                const prevRaw = rawPollutionBuffers.get(pollutionGrid);
+                if (prevRaw && prevRaw.length === values.length) {
+                    for (let i = 0; i < values.length; i++) {
+                        if (prevRaw[i] > values[i]) {
+                            values[i] = prevRaw[i];
+                        }
+                    }
+                }
             }
+            origDiffuse(pollutionGrid);
+            if (values) {
+                let raw = rawPollutionBuffers.get(pollutionGrid);
+                if (!raw || raw.length !== values.length) {
+                    raw = new Float32Array(values.length);
+                    rawPollutionBuffers.set(pollutionGrid, raw);
+                }
+                raw.set(values);
+            }
+            runPollutionDiffusionHandlers(pollutionGrid);
         });
     };
+
+    /** Official map of Trafficity map-overlay view mode identifiers (`saveState.viewMode`). */
+    const VIEWS = Object.freeze({
+        NORMAL: "normal",
+        POLLUTION: "pollution",
+        CAR_NOISE: "car-noise",
+        STREET_NOISE: "street-noise",
+        HIGHWAY_NOISE: "highway-noise",
+        TRAFFIC_JAM_NOISE: "traffic-jam-noise",
+        TRAFFIC_FLOW: "traffic-flow",
+        HAPPINESS: "happiness",
+        AWAITING_FIRST_TRIP: "awaiting-first-trip",
+    });
 
     /** Official map of human-readable module names to Trafficity Parcel module IDs (main thread). */
     const ROUTER_MODULES = Object.freeze({
@@ -636,7 +678,19 @@
         ROAD_SNAP: "aYVZj",
         ROAD_PLACEMENT: "hkRbw",
         ROAD_CONSTRUCTION: "h0N8S",
+        ROAD_CONFIRM: "6l6Hv",
+        CONSTRUCTION_OVERLAPS: "WppSZ",
+        JUNCTION_PATHS: "5yd7K",
+        CROSSABLE_LOCKS: "5sqN2",
+        CAR_CONSTANTS: "23yKB",
+        KEEP_CLEAR_CLASSIFY: "iJKGE",
         ROUNDABOUT_PLACEMENT: "8lnVn",
+        // Traffic Lights & Intersections
+        INTERSECTION_METADATA: "5TAGW",
+        TRAFFIC_LIGHT_HELPERS: "dcoVe",
+        INTERSECTION_CONNECTIONS: "cC9cU",
+        INTERSECTION_GRAPHICS: "gm1Xv",
+        INTERSECTION_PATHS: "hC3Yz",
         // Environment & Progression
         POLLUTION_FROM_BUILDINGS: "5x7Vi",
         POLLUTION_GRID: "d9GJQ",
@@ -665,6 +719,16 @@
         JOURNEY_CONSTANTS: "9M4sb",
     });
 
+    /** Official map of human-readable HUD/UI container slot names to Trafficity DOM selectors. */
+    const UI_CONTAINERS = Object.freeze({
+        "top-right": ".top-right-controls",
+        "top-left": ".top-left-overlays-control",
+        "top-center": ".top-pack-progress-center-stack",
+        "toolbar": ".toolbar-container",
+        "pill-dock": "#tmod-pill-dock",
+        "map": "#pixi",
+    });
+
     /** Official map of Trafficity Parcel module IDs inside simulation Web Workers. */
     const WORKER_MODULES = Object.freeze({
         BOOT: "fHJ87",
@@ -689,6 +753,94 @@
     /** @type {TrafficityGameFacade} */
     const game = {
         MODULES: ROUTER_MODULES,
+        UI_CONTAINERS,
+        VIEWS,
+        getUiContainer: (slot) => {
+            if (typeof document === "undefined" || typeof document.querySelector !== "function") return null;
+            if (typeof slot !== "string" || !slot.trim()) return null;
+            const key = slot.trim();
+            const selector = /** @type {Record<string, string>} */ (UI_CONTAINERS)[key] || key;
+            try {
+                return /** @type {HTMLElement | null} */ (document.querySelector(selector));
+            } catch {
+                return null;
+            }
+        },
+        getViewMode: () => {
+            const vm = g.__trafficityGameState?.saveState?.viewMode;
+            return typeof vm === "string" ? vm : null;
+        },
+        getEditingIntersection: () => {
+            const gs = g.__trafficityGameState;
+            if (!gs || gs.uiMode?.mode !== "intersection editing") return null;
+            const id = gs.uiMode.intersectionId;
+            return (typeof id === "number" && gs.saveState?.intersections?.[id]) || null;
+        },
+        getTrafficLightStatus: (intersectionId) => {
+            const ss = g.__trafficityGameState?.saveState;
+            const intersection = ss?.intersections?.[intersectionId];
+            const meta = ss?.intersectionMetadata;
+            if (!intersection || !meta) return null;
+            const currentPhaseId = meta.getCurrentPhaseId(intersection.id);
+            const phaseIds = Array.isArray(intersection.phaseIds) ? intersection.phaseIds : [];
+            const curIdx = phaseIds.indexOf(currentPhaseId);
+            const nextPhaseId = phaseIds.length > 0 ? phaseIds[(Math.max(0, curIdx) + 1) % phaseIds.length] : currentPhaseId;
+            const areAmberLightsShowing = Boolean(meta.getAreAmberLightsShowing(intersection.id));
+            const timeRemainingSeconds = meta.getTimeRemainingInPhase(intersection.id);
+            const helpers = game.requireModule("TRAFFIC_LIGHT_HELPERS");
+            /** @type {Record<number, "green" | "amber" | "red">} */
+            const laneStates = {};
+            const roadEnds = Array.isArray(intersection.roadEnds) ? intersection.roadEnds : [];
+            for (const re of roadEnds) {
+                for (const le of re.laneEnds || []) {
+                    if (le.lanePointLocator?.pointIndex > 0) {
+                        const lid = le.lanePointLocator.laneSectionId;
+                        const isAmber = helpers && typeof helpers.shouldLaneShowAmber === "function"
+                            ? Boolean(helpers.shouldLaneShowAmber(intersection, lid, meta))
+                            : false;
+                        const isGreen = helpers && typeof helpers.canSourceLaneProceedThroughIntersection === "function"
+                            ? Boolean(helpers.canSourceLaneProceedThroughIntersection(intersection, lid, meta))
+                            : Boolean(intersection.phases?.[currentPhaseId]?.laneEndsWithGreenLight?.includes(lid) && !isAmber);
+                        laneStates[lid] = isAmber ? "amber" : isGreen ? "green" : "red";
+                    }
+                }
+            }
+            const carsPassedThrough = meta.carsPassedThrough?.[intersection.id] ?? 0;
+            return {
+                intersectionId: intersection.id,
+                currentPhaseId,
+                nextPhaseId,
+                timeRemainingSeconds,
+                areAmberLightsShowing,
+                laneStates,
+                carsPassedThrough,
+            };
+        },
+        setTrafficLightPhase: (intersectionId, phaseId, options = {}) => {
+            const gs = g.__trafficityGameState;
+            const ss = gs?.saveState;
+            const intersection = ss?.intersections?.[intersectionId];
+            const meta = ss?.intersectionMetadata;
+            const phase = intersection?.phases?.[phaseId];
+            if (!gs || !intersection || !meta || !phase) return false;
+            const amberOnly = Boolean(options.amberOnly);
+            if (amberOnly) {
+                meta.setAreAmberLightsShowing(intersection.id, true);
+                meta.setTimeRemainingInPhase(intersection.id, typeof options.durationSeconds === "number" ? options.durationSeconds : 1.5);
+            } else {
+                meta.setCurrentPhaseId(intersection.id, phaseId);
+                meta.setTimeRemainingInPhase(
+                    intersection.id,
+                    typeof options.durationSeconds === "number" ? options.durationSeconds : phase.durationSeconds,
+                );
+                meta.setAreAmberLightsShowing(intersection.id, false);
+            }
+            const gfxMod = game.requireModule("INTERSECTION_GRAPHICS");
+            if (gfxMod && typeof gfxMod.updateIntersectionTrafficLightCircles === "function") {
+                gfxMod.updateIntersectionTrafficLightCircles(gs, intersection);
+            }
+            return true;
+        },
         on: /** @type {TrafficityGameFacade["on"]} */ (() => () => {}),
         requireRouterModule: /** @type {TrafficityGameFacade["requireRouterModule"]} */ ((/** @type {string} */ id) => {
             try {
@@ -1154,6 +1306,25 @@
             bmp.context.putImageData(bmp.imageData, 0, 0);
             bmp.sprite?.texture?.source?.update?.();
         },
+        reapplyPollutionMitigation: () => {
+            const grid = g.__trafficityGameState?.saveState?.pollutionGrid;
+            const values = grid?.pollutionValues;
+            if (!grid || !values) return;
+            let raw = rawPollutionBuffers.get(grid);
+            if (!raw || raw.length !== values.length) {
+                raw = new Float32Array(values);
+                rawPollutionBuffers.set(grid, raw);
+            } else {
+                for (let i = 0; i < values.length; i++) {
+                    if (values[i] > raw[i]) {
+                        raw[i] = values[i];
+                    }
+                }
+                values.set(raw);
+            }
+            runPollutionDiffusionHandlers(grid);
+            game.refreshPollutionOverlay();
+        },
         getMoney: () => {
             const m = g.__trafficityGameState?.saveState?.money;
             return typeof m === "number" ? m : null;
@@ -1339,6 +1510,8 @@
     let readyEmitted = Boolean(g.__trafficityUndoModule && g.__trafficityGameState);
     /** @type {string | null} */
     let lastCursorMode = null;
+    /** @type {string | null} */
+    let lastViewMode = null;
     /** @type {number | null} */
     let lastWorldRevision = null;
     /** @type {number | null} */
@@ -1363,7 +1536,7 @@
     };
 
     const hasWatchedStateListeners = () =>
-        ["cursorModeChange", "worldChange", "roadPlaced"].some((k) => {
+        ["cursorModeChange", "viewChange", "worldChange", "roadPlaced"].some((k) => {
             const set = gameListeners.get(k);
             return Boolean(set && set.size > 0);
         });
@@ -1379,6 +1552,12 @@
                 emitGameEvent("cursorModeChange", mode, lastCursorMode);
             }
             lastCursorMode = mode;
+
+            const viewMode = gs.saveState && typeof gs.saveState.viewMode === "string" ? gs.saveState.viewMode : null;
+            if (lastViewMode !== null && viewMode !== null && viewMode !== lastViewMode) {
+                emitGameEvent("viewChange", viewMode, lastViewMode);
+            }
+            if (viewMode !== null) lastViewMode = viewMode;
 
             const rev = gs.saveState && typeof gs.saveState.worldRevision === "number" ? gs.saveState.worldRevision : null;
             if (lastWorldRevision !== null && rev !== null && rev !== lastWorldRevision) {
@@ -1923,6 +2102,28 @@
         }
     };
 
+    /** @type {Map<string, { host: HTMLDivElement, slot: string }>} */
+    const slottedOverlays = new Map();
+    /** @type {MutationObserver | null} */
+    let slotObserver = null;
+
+    const syncSlottedOverlays = () => {
+        for (const entry of slottedOverlays.values()) {
+            const container = game.getUiContainer(entry.slot);
+            if (container && entry.host.parentElement !== container) {
+                container.appendChild(entry.host);
+            }
+        }
+    };
+
+    const ensureSlotObserver = () => {
+        if (slotObserver || typeof MutationObserver !== "function" || !document.body) return;
+        slotObserver = new MutationObserver(() => {
+            if (slottedOverlays.size > 0) syncSlottedOverlays();
+        });
+        slotObserver.observe(document.body, { childList: true, subtree: true });
+    };
+
     /** @type {TrafficityModsApi} */
     const api = {
         get version() {
@@ -1990,32 +2191,43 @@
             });
         },
         addOverlay: (id, content, options) => {
-            const wantDock = Boolean(options && options.dock);
+            const targetSlot = options && typeof options.slot === "string" && options.slot.trim()
+                ? options.slot.trim()
+                : (options && options.dock ? "pill-dock" : null);
             const mount = () => {
-                let host = /** @type {HTMLDivElement | null} */ (document.getElementById(`tmod-overlay-${id}`));
+                const tracked = slottedOverlays.get(id);
+                let host = (tracked && tracked.host)
+                    || /** @type {HTMLDivElement | null} */ (document.getElementById(`tmod-overlay-${id}`));
                 if (!host) {
                     host = document.createElement("div");
                     host.id = `tmod-overlay-${id}`;
                     isolateUiElement(host);
-                    if (wantDock) {
+                }
+                if (targetSlot) {
+                    host.setAttribute("data-tmod-slot", targetSlot);
+                    if (targetSlot === "pill-dock") {
                         host.setAttribute("data-tmod-dock", "pill");
-                        host.style.pointerEvents = "auto";
-                        const dock = document.getElementById("tmod-pill-dock");
-                        (dock || document.body).appendChild(host);
-                    } else {
+                    }
+                    host.style.pointerEvents = targetSlot === "map" ? "none" : "auto";
+                    slottedOverlays.set(id, { host, slot: targetSlot });
+                    const container = game.getUiContainer(targetSlot);
+                    if (container) {
+                        if (host.parentElement !== container) {
+                            container.appendChild(host);
+                        }
+                    } else if (targetSlot === "pill-dock" && !host.parentElement) {
                         document.body.appendChild(host);
                     }
-                } else if (wantDock) {
-                    host.setAttribute("data-tmod-dock", "pill");
-                    host.style.pointerEvents = "auto";
-                    const dock = document.getElementById("tmod-pill-dock");
-                    if (dock && host.parentElement !== dock) {
-                        dock.appendChild(host);
+                    ensureSlotObserver();
+                } else {
+                    slottedOverlays.delete(id);
+                    if (!host.parentElement) {
+                        document.body.appendChild(host);
                     }
                 }
                 if (typeof content === "string") {
                     host.innerHTML = content;
-                } else if (content instanceof Node) {
+                } else if (typeof Node !== "undefined" && content instanceof Node) {
                     host.replaceChildren(content);
                 }
                 return host;
