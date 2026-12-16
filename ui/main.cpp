@@ -3,12 +3,17 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QGuiApplication>
+#include <QIcon>
+#include <QLocalServer>
+#include <QLocalSocket>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QSettings>
+#include <QSize>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <QWindow>
 
 #include "Backend.h"
 
@@ -74,6 +79,17 @@ static int runSelfTest(int argc, char *argv[]) {
     if (!findMod(QStringLiteral("self-mod-fork")).isEmpty()) {
         qWarning("Self-test failed: removeMod did not remove fork");
         return 6;
+    }
+
+    backend.toggleMod(QStringLiteral("self-mod"), true);
+    if (!findMod(QStringLiteral("self-mod")).value(QStringLiteral("enabled")).toBool()) {
+        qWarning("Self-test failed: toggleMod(true) did not enable mod");
+        return 15;
+    }
+    backend.toggleMod(QStringLiteral("self-mod"), false);
+    if (findMod(QStringLiteral("self-mod")).value(QStringLiteral("enabled")).toBool()) {
+        qWarning("Self-test failed: toggleMod(false) did not disable mod");
+        return 16;
     }
 
     // Semver & mod update detection checks
@@ -161,11 +177,58 @@ int main(int argc, char *argv[]) {
 
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("Trafficity Mod Manager"));
+    app.setDesktopFileName(QStringLiteral("trafficity-mod-manager"));
+
+    // Enforce single instance: if already running, ask the existing window to raise and exit.
+    QString userKey = QString::fromLocal8Bit(qgetenv("USER"));
+    if (userKey.isEmpty()) userKey = QString::fromLocal8Bit(qgetenv("USERNAME"));
+    const QString serverName = userKey.isEmpty()
+        ? QStringLiteral("trafficity-mod-manager-instance")
+        : QStringLiteral("trafficity-mod-manager-instance-%1").arg(userKey);
+
+    {
+        QLocalSocket probe;
+        probe.connectToServer(serverName, QIODevice::WriteOnly);
+        if (probe.waitForConnected(250)) {
+            probe.write("RAISE\n");
+            probe.waitForBytesWritten(500);
+            probe.disconnectFromServer();
+            return 0;
+        }
+    }
+
+    QLocalServer instanceServer;
+    QLocalServer::removeServer(serverName);
+    instanceServer.listen(serverName);
+
+    QIcon appIcon;
+    appIcon.addFile(QStringLiteral(":/icons/logo128.png"), QSize(128, 128));
+    appIcon.addFile(QStringLiteral(":/icons/logo256.png"), QSize(256, 256));
+    appIcon.addFile(QStringLiteral(":/icons/logo512.png"), QSize(512, 512));
+    app.setWindowIcon(appIcon);
     QQuickStyle::setStyle(QStringLiteral("Basic"));
 
     Backend backend;
 
     QQmlApplicationEngine engine;
+    QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&instanceServer, &engine]() {
+        while (QLocalSocket *client = instanceServer.nextPendingConnection()) {
+            client->readAll();
+            client->disconnectFromServer();
+            client->deleteLater();
+        }
+        for (QObject *obj : engine.rootObjects()) {
+            if (auto *win = qobject_cast<QWindow *>(obj)) {
+                if (win->windowState() & Qt::WindowMinimized) {
+                    win->showNormal();
+                }
+                win->show();
+                win->raise();
+                win->requestActivate();
+                break;
+            }
+        }
+    });
     engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
     const QUrl url(QStringLiteral("qrc:/Main.qml"));
     QObject::connect(

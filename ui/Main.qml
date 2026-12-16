@@ -123,7 +123,16 @@ ApplicationWindow {
         // Header
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: 10
+
+            Image {
+                Layout.preferredWidth: 42
+                Layout.preferredHeight: 42
+                source: "qrc:/icons/logo128.png"
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                mipmap: true
+            }
 
             ColumnLayout {
                 Layout.fillWidth: true
@@ -382,6 +391,12 @@ ApplicationWindow {
                         onClicked: backend.checkForUpdate()
                     }
 
+                    ActionButton {
+                        text: "Add Desktop Shortcut"
+                        enabled: !backend.isBusy
+                        onClicked: backend.createDesktopShortcut()
+                    }
+
                     Row {
                         height: 34
                         spacing: 8
@@ -544,7 +559,25 @@ ApplicationWindow {
                 anchors.fill: parent
                 anchors.margins: 10
                 spacing: 8
-                model: backend.mods
+
+                Component.onCompleted: modList.model = backend.mods
+
+                Connections {
+                    target: backend
+                    function onModsChanged() {
+                        var savedY = modList.contentY
+                        modList.model = backend.mods
+                        var minY = modList.originY
+                        var maxY = minY + Math.max(0, modList.contentHeight - modList.height)
+                        modList.contentY = Math.max(minY, Math.min(savedY, maxY))
+                        Qt.callLater(function() {
+                            if (modList.moving || modList.dragging) return
+                            var laterMinY = modList.originY
+                            var laterMaxY = laterMinY + Math.max(0, modList.contentHeight - modList.height)
+                            modList.contentY = Math.max(laterMinY, Math.min(savedY, laterMaxY))
+                        })
+                    }
+                }
 
                 delegate: Rectangle {
                     width: modList.width
@@ -1024,7 +1057,25 @@ ApplicationWindow {
                     Layout.fillHeight: true
                     spacing: 8
                     clip: true
-                    model: backend.mods
+
+                    Component.onCompleted: studioModList.model = backend.mods
+
+                    Connections {
+                        target: backend
+                        function onModsChanged() {
+                            var savedY = studioModList.contentY
+                            studioModList.model = backend.mods
+                            var minY = studioModList.originY
+                            var maxY = minY + Math.max(0, studioModList.contentHeight - studioModList.height)
+                            studioModList.contentY = Math.max(minY, Math.min(savedY, maxY))
+                            Qt.callLater(function() {
+                                if (studioModList.moving || studioModList.dragging) return
+                                var laterMinY = studioModList.originY
+                                var laterMaxY = laterMinY + Math.max(0, studioModList.contentHeight - studioModList.height)
+                                studioModList.contentY = Math.max(laterMinY, Math.min(savedY, laterMaxY))
+                            })
+                        }
+                    }
 
                     delegate: Rectangle {
                         width: studioModList.width
@@ -1169,11 +1220,27 @@ ApplicationWindow {
             border.color: "#2a3446"
 
             ScrollView {
+                id: logScroll
                 anchors.fill: parent
                 anchors.margins: 8
                 clip: true
 
+                function scrollToBottom() {
+                    var flick = logScroll.contentItem
+                    if (!flick) return
+                    var maxY = Math.max(0, flick.contentHeight - flick.height)
+                    flick.contentY = maxY
+                }
+
+                Connections {
+                    target: logScroll.contentItem
+                    function onContentHeightChanged() {
+                        Qt.callLater(logScroll.scrollToBottom)
+                    }
+                }
+
                 TextArea {
+                    id: logArea
                     readOnly: true
                     text: backend.logText || "Ready."
                     color: "#94a3b8"
@@ -1181,6 +1248,9 @@ ApplicationWindow {
                     font.pixelSize: 11
                     wrapMode: TextArea.Wrap
                     background: null
+                    onTextChanged: Qt.callLater(logScroll.scrollToBottom)
+                    onContentHeightChanged: Qt.callLater(logScroll.scrollToBottom)
+                    Component.onCompleted: Qt.callLater(logScroll.scrollToBottom)
                 }
             }
         }

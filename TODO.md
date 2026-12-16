@@ -10,14 +10,14 @@ Separated into **User Requirements** (gameplay, mods, UX, and player-facing bugf
 
 - [x] **Reload Game — Binary / Symbol Screen** ([`05-reload-binary-screen.md`](docs/internals/05-reload-binary-screen.md))
   - Relaunch Electron cleanly via `original-fs` `mtimeMs`/`size` detection (`releaseSingleInstanceLock` + `app.relaunch(); app.exit(0);`) when `resources/app.asar` changed on disk while the game was open.
-- [ ] **Redo Mod — Building Support** ([`06-redo-buildings.md`](docs/internals/06-redo-buildings.md))
+- [x] **Redo Mod — Building Support** ([`06-redo-buildings.md`](docs/internals/06-redo-buildings.md))
   - Make Redo work for building placement and deletion (`"buildings placed"` / `"buildings deleted"`), not just roads.
-- [ ] **Eco-Scrubber — Mitigation Model & Smooth Overlay** ([`07-pollution-propagation-scrubber.md`](docs/internals/07-pollution-propagation-scrubber.md))
+- [x] **Eco-Scrubber — Mitigation Model & Smooth Overlay** ([`07-pollution-propagation-scrubber.md`](docs/internals/07-pollution-propagation-scrubber.md))
   - Mitigate pollution (`effective = Math.max(0, raw - scrubStrength)`) instead of acting as a hard sink ("sumidero"), so `low`/`medium` polluters are fully cleared while `high` polluters propagate excess `(high - ecoscrub)` outward as a low-pollution cloud.
   - Confirm adjacent building air-quality satisfaction improves as expected.
-  - Replace blocky `80x80` cyan squares in the Pollution map view with a smooth circular/diverging mask (`red → light red → no color → light cyan → cyan`).
-- [ ] **Snap Perf Fix — Multilane-to-Multilane Road Lag** ([`08-multilane-road-lag.md`](docs/internals/08-multilane-road-lag.md))
-  - Eliminate remaining frame drops when connecting multilane roads to other multilane roads (not roundabout-exclusive).
+  - Replace blocky `80x80` cyan squares in the Pollution map view with a smooth circular/diverging mask (`red → light red → no color → light cyan → cyan`), `900u` default radius, and cosine outer-half falloff.
+- [x] **Snap Perf Fix — Multilane-to-Multilane Road Lag** ([`08-multilane-road-lag.md`](docs/internals/08-multilane-road-lag.md))
+  - Eliminated frame drops when connecting multilane roads by optimizing `5sqN2.assignCrossableLockIndices` (AABB + spatial hash grid), deferring preview lock assignment until commit (`6l6Hv`), memoizing `WppSZ.getConstructionOverlaps`, and fixing `placementCache` keys.
 
 ## 2. Planned Gameplay Features & Mods
 
@@ -26,8 +26,8 @@ Separated into **User Requirements** (gameplay, mods, UX, and player-facing bugf
   - Create manual, more complex signalized intersection layouts and custom phases beyond default placement constraints.
 - [ ] **Lane Typing**
   - Restrict allowed turn directions per lane (left / straight / right / highway), especially for unsignalized junctions that currently lack turn-direction controls.
-- [ ] **Traffic Light Syncing**
-  - Synchronize phase offsets (green waves) across linked intersections.
+- [x] **Traffic Light Syncing** *(Implemented in `examples/traffic-lights-mod` alongside Single-Turn Coloring & expanded turn HUD, both toggleable via `settings.toml`)*
+  - Synchronize phase offsets (green waves) with graceful `1.5s` amber lead-in across linked intersections.
 - [ ] **Real Highway Speeds**
   - Distinct, realistic highway speeds integrated with lane typing.
 
@@ -63,12 +63,12 @@ Separated into **User Requirements** (gameplay, mods, UX, and player-facing bugf
 ## 1. Bugfix Implementation Plumbing
 - [x] **Reload / ASAR Change Detection (`src/patch.mjs`, `electron/main.js`)**
   - Record `app.asar` `mtimeMs` & `size` at startup via `original-fs`; on `reload-game` IPC, release single-instance lock and call `app.relaunch(); app.exit(0);` if changed.
-- [ ] **Undo/Redo Building Sub-Records (`examples/redo-mod/mod.js`)**
-  - Invert `"buildings placed"` ↔ `"buildings deleted"` in `buildRedoSubRecord`, remapping IDs via `history.renames.building` and locators via `history.renames.laneSection`; add unit tests.
-- [ ] **Raw vs. Mitigated Pollution Buffer (`examples/eco-scrubber-mod/mod.js`, `runtime/loader.js`)**
-  - Separate raw `gs8fX` diffusion from mitigated output written to `pollutionGrid.pollutionValues`, calibrated against `derivedStartCutoff: 0.2` / `derivedFullCutoff: 0.4`.
-- [ ] **Road Placement Cache & Frame Coalescing (`examples/snap-perf-fix-mod/mod.js`)**
-  - Drop `saveState.money` from `placementCache`, quantize `"absolute"` `endPoint` coordinates by zoom step, coalesce preview rebuilds to `requestAnimationFrame`, and profile `WppSZ.getConstructionOverlaps` / `gSON2` / `E71eU`.
+- [x] **Undo/Redo Building Sub-Records (`examples/redo-mod/mod.js`)**
+  - Invert `"buildings placed"` ↔ `"buildings deleted"` in `buildRedoSubRecord`, preserving original building/laneSection IDs for `history.renames` remapping; added unit tests.
+- [x] **Raw vs. Mitigated Pollution Buffer (`examples/eco-scrubber-mod/mod.js`, `runtime/loader.js`)**
+  - Separated raw `gs8fX` diffusion from mitigated output written to `pollutionGrid.pollutionValues`, calibrated against `derivedStartCutoff: 0.2` / `derivedFullCutoff: 0.4` (`0.36 / 0.46 / 0.56`), with `game.reapplyPollutionMitigation()` and cosine outer-half falloff.
+- [x] **Road Placement Cache & Lock/Overlap Optimization (`examples/snap-perf-fix-mod/mod.js`, `runtime/loader.js`)**
+  - Dropped `saveState.money` from `placementCache`, quantized `"absolute"` `endPoint` coordinates by zoom step, replaced `5sqN2.assignCrossableLockIndices` with spatial-hashed + AABB-culled lock assignment, deferred preview locks until `6l6Hv.confirmDraftConstruction`, and memoized `WppSZ.getConstructionOverlaps`.
 
 ## 2. Modloader API Roadmap (`ROADMAP.md`)
 
@@ -93,7 +93,7 @@ Separated into **User Requirements** (gameplay, mods, UX, and player-facing bugf
 - [ ] **Camera & Undo Gaps**: Add `game.setCameraState(x, y, zoom)` and custom undo sub-record registration helper.
 - [ ] **Terrain Queries (`mods.terrain`)**: Expose `getTerrainAt(worldX, worldY)` via `70dcm` and tile-unlock helpers.
 - [ ] **Traffic & Simulation Controls (`mods.traffic`)**: Live car counts/congestion (`gy5Fo`, `1Lwfl`), car color/speed hooks (`jwrek`, `84pTe`), vehicle inspect/purge, and custom worker message hooks.
-- [ ] **Road & Traffic-Light Helpers (`mods.roads`)**: Expose `INTERSECTION_METADATA` (`5TAGW`), `TRAFFIC_LIGHT_HELPERS` (`dcoVe`), `game.getTrafficLightStatus(intersectionId)`, and read-only inspection of `laneSections`, `junctions`, and `intersections`.
+- [x] **Road & Traffic-Light Helpers (`game.MODULES` & `game.getTrafficLightStatus` / `setTrafficLightPhase` / `getEditingIntersection`)**: Exposed `INTERSECTION_METADATA` (`5TAGW`), `TRAFFIC_LIGHT_HELPERS` (`dcoVe`), `INTERSECTION_CONNECTIONS` (`cC9cU`), `INTERSECTION_GRAPHICS` (`gm1Xv`), `INTERSECTION_PATHS` (`hC3Yz`), and live traffic-light status/phase helpers.
 
 ## 3. Engineering & Quality Audits (`ROADMAP.md`)
 - [ ] **Security & Trust-Boundary Audit**: *(Done: zip-bomb/uncompressed-size/entry-count limits & symlink guards in `extractZipBuffer` (`src/registry.mjs`), `Origin`/`Host` validation on `POST /api/mods/*` & `/api/dev/*` (`src/mod-api.cjs`). Remaining: `sha256` hashes for built-in entries in `registry.json`, `innerHTML`/XSS audit in `F9` drawer (`runtime/loader.js`), and URL/path sanitization in `ui/Backend.cpp`.)*

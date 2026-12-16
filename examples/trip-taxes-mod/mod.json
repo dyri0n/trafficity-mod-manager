@@ -2,7 +2,7 @@
   "id": "trip-taxes",
   "name": "Trip Taxes & Travel Income",
   "version": "1.0.0",
-  "modloaderVersion": "1.4.4",
+  "modloaderVersion": "1.4.6",
   "author": "Trafficity Mod Manager",
   "description": "Grants city income whenever vehicles complete round-trip journeys, scaled by trip type and satisfaction.",
   "dependencies": [],

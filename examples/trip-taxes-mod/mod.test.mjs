@@ -14,7 +14,8 @@ test("trip-taxes manifest and settings.toml schema are valid", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "mod.json"), "utf8"));
   assert.equal(manifest.id, "trip-taxes");
   assert.equal(manifest.entry, "mod.js");
-  assert.equal(manifest.modloaderVersion, "1.4.4");
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "../../package.json"), "utf8"));
+  assert.equal(manifest.modloaderVersion, pkg.version.replace(/-.*$/, ""));
 
   const rawToml = fs.readFileSync(path.join(__dirname, "settings.toml"), "utf8");
   const schema = extractSettingsSchema(rawToml);
@@ -64,11 +65,12 @@ test("setupTripTaxes credits satisfied trips, debits unsatisfied trips, and floo
   let completeHandler = null;
   let readyHandler = null;
   let overlayHtml = "";
+  let overlayOpts = null;
   let money = 8;
 
   const mods = {
     getConfig: (_id, d) => ({ ...d }),
-    addOverlay: (_id, html) => { overlayHtml = String(html); },
+    addOverlay: (_id, html, opts) => { overlayHtml = String(html); overlayOpts = opts ?? null; },
   };
   const game = {
     on: (ev, fn) => { if (ev === "ready") readyHandler = fn; return () => {}; },
@@ -80,6 +82,8 @@ test("setupTripTaxes credits satisfied trips, debits unsatisfied trips, and floo
   setupTripTaxes(mods, game);
   readyHandler();
   assert.match(overlayHtml, /\+\$0 \(0 trips\)/);
+  assert.deepEqual(overlayOpts, { slot: "top-right" });
+  assert.doesNotMatch(overlayHtml, /position:\s*fixed/);
 
   completeHandler({ journeyCategory: "commercial", satisfaction: 0.5 });
   assert.equal(money, 11);

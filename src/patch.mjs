@@ -400,9 +400,13 @@ export const applyPatchesToExtractedDir = async (extractedDir) => {
     try {
         const pkg = JSON.parse(await fsp.readFile(path.join(PROJECT_ROOT, "package.json"), "utf-8"));
         if (pkg && typeof pkg.version === "string" && pkg.version.trim()) {
+            const testedGameRelease =
+                pkg.trafficity && typeof pkg.trafficity.testedGameRelease === "string" && pkg.trafficity.testedGameRelease.trim()
+                    ? pkg.trafficity.testedGameRelease.trim()
+                    : null;
             await fsp.writeFile(
                 path.join(extractedDir, "electron", "modloader-version.json"),
-                JSON.stringify({ version: pkg.version.trim() }) + "\n",
+                JSON.stringify({ version: pkg.version.trim(), testedGameRelease }) + "\n",
                 "utf-8",
             );
         }

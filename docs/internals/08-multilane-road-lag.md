@@ -10,21 +10,22 @@ In [`examples/snap-perf-fix-mod/mod.js`](../../examples/snap-perf-fix-mod/mod.js
 - `saveState?.money ?? 0` is included in `placementCache`'s key, so every money tick invalidates the entire road-placement cache.
 - `fingerprintStartPoint(endPoint)` uses **unquantized** `endPoint.x, endPoint.y` for `"absolute"` points, causing a cache miss on every 1px pointer movement.
 
-### 2. Expensive Overlap & Glue-Along Recovery in `h0N8S.getRoadConstructionAction`
-When connecting multilane roads in `Router.8fc9524d.js` (`h0N8S`):
-1. `T(e, t, n, r)` generates the initial multi-lane construction action.
-2. `WppSZ.getConstructionOverlaps(e, o).existing` scans overlaps across all lanes of the draft road.
-3. Whenever overlaps exist (very common when approaching another multilane road), `h0N8S` invokes:
-   - `gSON2.tryEarlyGlueAlongRecovery(e, r, t, n, a, o)`
-   - `gSON2.tryPromoteEndOnlyGlueToGlueAlong(e, r, t, n, o)`
-4. Both call into `E71eU.createRoadGluedAlong` (`createGlueAlongPath`, `createGlueAlongSplitInstructions`, `pairUpChopOffs`, `walkForwardAndBackwardFromTargetWithUpdatedLaneEndReferences`), which performs repeated lane-graph walks and chop-off pairing for every lane pair on **every mousemove**.
+### 2. $O((P \cdot M)^2)$ Junction Lock Assignment During Preview (`5XnkY` → `5yd7K` → `5sqN2`)
+When connecting multilane roads in `Router.dda19bdb.js`:
+1. `hkRbw.getRoadConstructionActionWithPlacement` calls `h0N8S.getRoadConstructionAction` (and retries the entire pipeline a 2nd time if `protectedTurnChopApplied` triggers and blocks placement).
+2. `h0N8S` delegates midpoint/end junctions to `8j00L` / `8w78C` / `1Qwza` → `5XnkY.createJunctionAtEndOfRoad`, which calls **`5yd7K.computeJunctionPathSetFromConstruction`** during preview.
+3. `5yd7K` generates every turning/merging + passing path ($P \propto L_1 \cdot L_2$, ~20–40+ paths of 30–80 points each at `3u` spacing) and immediately calls **`5sqN2.assignCrossableLockIndices`**:
+   - A 4-level nested loop testing every point of every path against every point of every other path (`dx*dx + dy*dy <= LOCK_RADIUS^2`) with **no AABB culling and no spatial grid**, allocating a `Set` and sorting/joining strings (`[...c].sort().join(" ")`) per point.
+   - Draft previews **never use `crossableLockIndex` or `lockCount`**; locks are only consumed by `car-worker` after `6l6Hv.confirmDraftConstruction` commits the road.
+4. `h0N8S` then runs `WppSZ.getConstructionOverlaps(e, a)`; if overlaps exist, `gSON2` runs `tryEarlyGlueAlongRecovery` + `tryPromoteEndOnlyGlueToGlueAlong` (`E71eU.createRoadGluedAlong`), and `busP5.evaluateDraftRoadPlacement` calls `WppSZ.getConstructionOverlaps(e, t)` a **2nd time** on the same `action`.
 
-### 3. Per-Mousemove Preview Geometry Rebuilds
-Whenever `getRoadConstructionAction` returns a new object, the preview renderer rebuilds PixiJS draft graphics synchronously inside the pointer-move path rather than coalescing to `requestAnimationFrame`.
+### 3. Per-Mousemove Preview Geometry Rebuilds & Spiral Roundabout Replacement (`8lnVn`)
+- Whenever `getRoadConstructionAction` returns a new object, the preview renderer rebuilds PixiJS draft graphics synchronously.
+- Replacing an existing road with a new multi-lane spiral roundabout (added in Build `69b06d11dd`) runs through `8lnVn.getPlaceRoundaboutResultForSize` (separate from `hkRbw`), which remains a separate future profiling target.
 
-## Optimization Targets
-1. **Fix `placementCache` key** in `snap-perf-fix`:
-   - Remove `saveState.money` from the geometry cache key.
-   - Quantize `"absolute"` coordinates by `quantizeStepForZoom(saveState?.cameraZoom)` in `fingerprintStartPoint`.
-2. **Coalesce / rate-limit multilane preview updates** to at most once per animation frame (`requestAnimationFrame`) during road placement drag.
-3. **Profile `WppSZ.getConstructionOverlaps` and `gSON2` recovery** on multilane-to-multilane junctions to see whether spatial pre-filtering or memoizing `getConstructionOverlaps` eliminates the remaining spike.
+## Implemented Optimizations (`runtime/loader.js`, `examples/snap-perf-fix-mod/mod.js`)
+1. **Spatial-hashed + AABB-culled `fastAssignCrossableLockIndices`** replacing `5sqN2.assignCrossableLockIndices` (identical lock indices & keep-clear flags; ~`0.08–0.20 ms`/call in live city benchmarks).
+2. **Deferred preview locks**: skips `assignCrossableLockIndices` inside `5yd7K.computeJunctionPathSetFromConstruction` and computes locks once on commit in `6l6Hv.confirmDraftConstruction` (keyed by `crossablePathSet` `WeakMap`).
+3. **Overlap memoization**: caches `WppSZ.getConstructionOverlaps` per `action` object (`WeakMap`) keyed by `worldRevision` (~28–35% hit rate).
+4. **Fixed `placementCache` key**: dropped `saveState.money` and quantized `"absolute"` `endPoint` coordinates by `quantizeStepForZoom`.
+5. **Live telemetry**: exposed `mods.use("snapPerf").getStats()` / `resetStats()` (verified `placementAvgMissMs: 2.0–3.0 ms`, `locksDeferred: 781–1,163` on live multilane road drags).

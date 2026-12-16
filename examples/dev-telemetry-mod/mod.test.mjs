@@ -3,7 +3,14 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import setupDevTelemetry, { buildSatisfactionSection, formatPercent, formatVelocity, pickSatisfactionColor } from "./mod.js";
+import setupDevTelemetry, {
+    buildSatisfactionSection,
+    collectVisiblePollutionCells,
+    formatPercent,
+    formatVelocity,
+    pickPollutionCellColor,
+    pickSatisfactionColor,
+} from "./mod.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -57,4 +64,35 @@ test("setupDevTelemetry registers BuildingViewPanel section via game.getBuilding
     const out = provider({ building: { id: 42 }, saveState: {} });
     assert.equal(out.rows[0].value, "85.0%");
     assert.equal(out.rows[1].label, "Air Quality");
+});
+
+test("collectVisiblePollutionCells maps visible grid cells to screen coordinates and cutoff colors", () => {
+    assert.equal(pickPollutionCellColor(0.5), "#ff6b6b");
+    assert.equal(pickPollutionCellColor(0.25), "#fbbf24");
+    assert.equal(pickPollutionCellColor(0.1), "#67e8f9");
+    assert.equal(pickPollutionCellColor(0), "#94a3b8");
+
+    const grid = {
+        pollutionValues: new Float32Array([0.0, 0.25, 0.55, 0.12]),
+        getGridWidth: () => 2,
+        getGridHeight: () => 2,
+    };
+    const cells = collectVisiblePollutionCells(
+        grid,
+        { x: 10, y: 20, zoom: 1 },
+        { width: 400, height: 400 },
+        80,
+        { hideZero: true, decimals: 2 },
+    );
+    assert.equal(cells.length, 3);
+    assert.equal(cells[0].cx, 1);
+    assert.equal(cells[0].cy, 0);
+    assert.equal(cells[0].screenX, 130);
+    assert.equal(cells[0].screenY, 60);
+    assert.equal(cells[0].label, "0.25");
+    assert.equal(cells[0].color, "#fbbf24");
+    assert.equal(cells[1].label, "0.55");
+    assert.equal(cells[1].color, "#ff6b6b");
+    assert.equal(cells[2].label, "0.12");
+    assert.equal(cells[2].color, "#67e8f9");
 });

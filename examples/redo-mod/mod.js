@@ -24,12 +24,32 @@ const resolveRenamed = (map, id) => {
  * @returns {TrafficityUndoSubRecord | null}
  */
 export const buildRedoSubRecord = (subRecord, gameState, history) => {
-    if (!subRecord || subRecord.kind !== "confirm" || !subRecord.record) {
+    if (!subRecord) {
+        return null;
+    }
+    const ss = gameState?.saveState;
+    const renames = history?.renames;
+
+    if (subRecord.kind === "buildings placed") {
+        if (!Array.isArray(subRecord.buildings)) return null;
+        return {
+            kind: "buildings deleted",
+            buildings: subRecord.buildings,
+        };
+    }
+
+    if (subRecord.kind === "buildings deleted") {
+        if (!Array.isArray(subRecord.buildings)) return null;
+        return {
+            kind: "buildings placed",
+            buildings: subRecord.buildings,
+        };
+    }
+
+    if (subRecord.kind !== "confirm" || !subRecord.record) {
         return null;
     }
     const r = subRecord.record;
-    const ss = gameState?.saveState;
-    const renames = history?.renames;
 
     /** @param {Array<{ before: unknown, after: unknown, [key: string]: unknown }> | undefined} arr */
     const swapBeforeAfter = (arr) =>
@@ -234,7 +254,10 @@ export const createRedoController = (gameFacade) => {
             }
             const g = getGame();
             if (g && typeof g.playSfx === "function") {
-                g.playSfx("placeRoad");
+                const isBuildingOnly = item.redoSubRecords.every(
+                    (s) => s.kind === "buildings deleted" || s.kind === "buildings placed",
+                );
+                g.playSfx(isBuildingOnly ? "placeBuilding" : "placeRoad");
             }
             if (typeof gameState.requestUiRefresh === "function") {
                 gameState.requestUiRefresh();

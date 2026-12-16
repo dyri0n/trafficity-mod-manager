@@ -3,17 +3,19 @@
     "id": "toolbelt-hotkeys",
     "name": "Toolbelt Hotkeys & Control Enhancements",
     "version": "2.0.0",
-    "modloaderVersion": "1.4.4",
+    "modloaderVersion": "1.4.6",
     "author": "Trafficity Mod Manager",
     "description": "1-9/0 toolbelt slots, wheel cycling + Ctrl+scroll zoom, Q toggle deletion, Shift+Del traffic eraser, context-aware E property shift, right-click idle pan, Shift+right-click delete, click-and-drag placement, Alt+1/2/3 speed, and Mouse Back/Forward Undo/Redo.",
-    "optionalDependencies": ["redo-mod"],
+    "optionalDependencies": [
+      "redo-mod"
+    ],
     "downloadUrl": "https://github.com/dyri0n/trafficity-mod-manager/releases/latest/download/toolbelt-hotkeys-mod.zip"
   },
   {
     "id": "redo-mod",
     "name": "Redo Support",
     "version": "1.0.0",
-    "modloaderVersion": "1.4.4",
+    "modloaderVersion": "1.4.6",
     "author": "Trafficity Mod Manager",
     "description": "Adds a Redo stack on top of Trafficity's undo journal, provides the 'redo' service for other mods, and binds Ctrl+Y / Ctrl+Shift+Z.",
     "downloadUrl": "https://github.com/dyri0n/trafficity-mod-manager/releases/latest/download/redo-mod.zip"
@@ -22,7 +24,7 @@
     "id": "snap-perf-fix",
     "name": "Roundabout & Road Snap Lag Fix",
     "version": "1.0.0",
-    "modloaderVersion": "1.4.4",
+    "modloaderVersion": "1.4.6",
     "author": "Trafficity Mod Manager",
     "description": "Eliminates frame drops when connecting roads to roundabouts or autoconnecting by memoizing snap queries and bounding the 60-step midpoint overlap loop.",
     "downloadUrl": "https://github.com/dyri0n/trafficity-mod-manager/releases/latest/download/snap-perf-fix-mod.zip"
@@ -31,17 +33,19 @@
     "id": "measuring-grid",
     "name": "Measuring Grid & Snap Overlay",
     "version": "1.1.0",
-    "modloaderVersion": "1.4.4",
+    "modloaderVersion": "1.4.6",
     "author": "Trafficity Mod Manager",
     "description": "Togglable world measuring grid (Alt+G) calibrated to road step spacing (3u) and lane width (20u), with [ and ] granularity controls and optional Alt+S road-point snapping.",
-    "optionalDependencies": ["snap-perf-fix"],
+    "optionalDependencies": [
+      "snap-perf-fix"
+    ],
     "downloadUrl": "https://github.com/dyri0n/trafficity-mod-manager/releases/latest/download/measuring-grid-mod.zip"
   },
   {
     "id": "eco-scrubber",
     "name": "Eco-Scrubber Air Purifier",
     "version": "1.0.0",
-    "modloaderVersion": "1.4.4",
+    "modloaderVersion": "1.4.6",
     "author": "Trafficity Mod Manager",
     "description": "Adds a custom Eco-Scrubber Tower building with 2.5D procedural extrusions that actively cleans nearby air pollution around its plot.",
     "downloadUrl": "https://github.com/dyri0n/trafficity-mod-manager/releases/latest/download/eco-scrubber-mod.zip"
@@ -50,7 +54,7 @@
     "id": "dev-bridge",
     "name": "Dev Console & Eval Bridge",
     "version": "1.0.0",
-    "modloaderVersion": "1.4.4",
+    "modloaderVersion": "1.4.6",
     "author": "Trafficity Mod Manager",
     "description": "Opt-in live external console log stream and interactive JS eval bridge for CLI, agents, and MCP tools. Disabled by default.",
     "downloadUrl": "https://github.com/dyri0n/trafficity-mod-manager/releases/latest/download/dev-bridge-mod.zip"
@@ -59,7 +63,7 @@
     "id": "dev-telemetry",
     "name": "Dev Building Telemetry",
     "version": "1.0.0",
-    "modloaderVersion": "1.4.4",
+    "modloaderVersion": "1.4.6",
     "author": "Trafficity Mod Manager",
     "description": "Opt-in developer overlay in BuildingViewPanel showing exact satisfaction factors, targets, velocities, and color-coded progress bars. Disabled by default.",
     "downloadUrl": "https://github.com/dyri0n/trafficity-mod-manager/releases/latest/download/dev-telemetry-mod.zip"
@@ -68,7 +72,7 @@
     "id": "trip-taxes",
     "name": "Trip Taxes & Travel Income",
     "version": "1.0.0",
-    "modloaderVersion": "1.4.4",
+    "modloaderVersion": "1.4.6",
     "author": "Trafficity Mod Manager",
     "description": "Grants city income whenever vehicles complete round-trip journeys, scaled by trip type and satisfaction.",
     "downloadUrl": "https://github.com/dyri0n/trafficity-mod-manager/releases/latest/download/trip-taxes-mod.zip"

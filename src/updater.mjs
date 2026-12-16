@@ -437,7 +437,7 @@ export const applyUpdate = async (options = {}) => {
         }
 
         if (platform !== "win32") {
-            for (const execRel of ["launch-app.sh", "bin/trafficity-mod-manager"]) {
+            for (const execRel of ["trafficity-mod-manager", "launch-app.sh", "bin/trafficity-mod-manager"]) {
                 const p = path.join(appRoot, execRel);
                 if (fs.existsSync(p)) {
                     try {
@@ -450,12 +450,10 @@ export const applyUpdate = async (options = {}) => {
         }
 
         if (options.relaunch !== false) {
-            const binPath = path.join(
-                appRoot,
-                "bin",
-                platform === "win32" ? "trafficity-mod-manager.exe" : "trafficity-mod-manager",
-            );
-            if (fs.existsSync(binPath)) {
+            const exeName = platform === "win32" ? "trafficity-mod-manager.exe" : "trafficity-mod-manager";
+            const candidates = [path.join(appRoot, exeName), path.join(appRoot, "bin", exeName)];
+            const binPath = candidates.find((p) => fs.existsSync(p));
+            if (binPath) {
                 const child = spawn(binPath, [], { cwd: appRoot, detached: true, stdio: "ignore" });
                 child.unref();
             }

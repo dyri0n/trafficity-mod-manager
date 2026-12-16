@@ -77,18 +77,22 @@ If any `REQUIRED_ROUTER_HOOKS` check or module ID fails:
 1. Search the new `Router.*.js` / worker bundle by export symbol name (e.g. `e(t.exports,"BUILDING_DEFINITIONS"` or `Building definition not found for type`) to find the new Parcel ID or minified pattern.
 2. Fix `src/patch.mjs` regexes (using `$1`, `$2` captures — never hardcoding single-letter minified names) or update module IDs in `runtime/loader.js` / `examples/` before patching.
 
-## 4. Version Bump Assessment & Interactive Confirmation
+## 4. Version Bump Assessment & Interactive Confirmation (`main` vs `beta`)
 
-Assess whether the modloader version (`MAJOR.MINOR.PATCH`) needs a bump based on Steps 2–3 and any uncommitted modloader changes:
+Check the active branch (`git branch --show-current`) and latest stable tag (`git describe --tags --abbrev=0 main`) before recommending a bump:
 
-- **Major (`X.0.0`):** Do **not** change.
-- **Minor (`1.X.0`):** Recommend when the game update **breaks** patcher hooks / Parcel module IDs or **adds major new game systems** requiring modloader adaptation.
-- **Patch (`1.4.X`):** Recommend when **fixing bugs** or **adding new features** to the modloader release (e.g., new `TrafficityMods` APIs or fixes alongside a non-breaking game update).
-- **No bump:** Recommend when the game update is **100% non-breaking** and no modloader code changed.
+- **Single Source of Truth (`package.json`):** `package.json` owns both `"version"` and `"trafficity.testedGameRelease"`. Running `npm run sync-version` propagates them to `package-lock.json`, `runtime/loader.js` fallback constants, `examples/*/mod.json`, and official `registry.json` entries. The Qt6 UI (`ui/trafficity-mod-manager.pro`, `ui/CMakeLists.txt`, `ui/Backend.h`) and unit tests read `package.json` automatically.
+- **On `beta` branch:** `package.json` already carries the next unreleased target (e.g. `"1.4.6-beta"`), and `.github/workflows/release-mods.yml` automatically tags `v<base>-beta.<N>` on every push to `beta`.
+  - **Do NOT bump `<base>` again on `beta`** if `<base>` has not been released to `main` yet (doing so would skip a stable release number). Only upgrade `<base>` on `beta` (e.g. `1.4.6-beta` → `1.5.0-beta`) if the game update breaks hooks/IDs or adds major new modloader systems.
+- **On `main` (or when deciding a target bump):**
+  - **Major (`X.0.0`):** Do **not** change.
+  - **Minor (`1.X.0`):** Recommend when the game update **breaks** patcher hooks / Parcel module IDs or **adds major new game systems** requiring modloader adaptation.
+  - **Patch (`1.4.X`):** Recommend when **fixing bugs** or **adding new features** to the modloader release.
+  - **No bump:** Recommend when the game update is **100% non-breaking** and no modloader code changed (or when `beta` is already on the unreleased target).
 
-**Always present the findings in chat first** (what changed in `app.asar`, whether hooks/module IDs broke, and whether modloader features/fixes were added) and **ask the user interactively (`ask_question`)** before bumping:
+**Always present the findings in chat first** (current branch, latest `main` tag vs `package.json` version, what changed in `app.asar`, whether hooks/module IDs broke) and **ask the user interactively (`ask_question`)** before bumping:
 - Options: Recommended choice (`No bump` / `Patch` / `Minor`) + the alternatives.
-- If bumping, update all version references across `package.json`, `runtime/loader.js` (`api.version`), `ui/Backend.h` (`m_modloaderVersion`), `registry.json`, and `examples/*/mod.json` (plus any version assertions in tests, and rebuild `ui` if `ui/Backend.h` changed).
+- Always update `trafficity.testedGameRelease` (and `version` if bumping) in `package.json`, then run `npm run sync-version` (and rebuild `ui` via `npm run build:ui` if `version` changed).
 
 ## 5. Patch `app.asar` & Run Full Verification
 
@@ -106,7 +110,7 @@ Ensure:
 
 ## 6. Sync Documentation
 
-1. Update `TESTED_GAME_RELEASE` in `runtime/loader.js` (and its matching test assertion in `test/mod-manager.test.mjs`) to the newly verified `gameRelease` string so the fullscreen version-mismatch notice stays accurate.
+1. Ensure `package.json` `trafficity.testedGameRelease` is set to the newly verified `gameRelease` string and `npm run sync-version` has been run so `runtime/loader.js`, `examples/*/mod.json`, `registry.json`, and `package-lock.json` stay in sync.
 2. Regenerate the readable module catalog (`npm run catalog-modules` → `docs/internals/module-catalog.md`).
-3. Append the new build entry under **Parcel Update History & Resilience** in `AGENTS.md` (release string, `Router.*.js` hash, notable new/changed modules, hook & module-ID verification status).
+3. Append the new build entry under **Parcel Update History & Resilience** in `AGENTS.md` (release string, `Router.*.js` hash, notable new/changed modules, hook & module-ID verification status) and update the target build header in `ROADMAP.md`.
 4. If any public APIs, keybindings, or example mods changed, sync `MODDING.md`, `GAME_BINDINGS.md`, `docs/api.html`, and `types/trafficity-mods.d.ts`.

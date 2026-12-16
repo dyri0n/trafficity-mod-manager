@@ -372,17 +372,22 @@ const installMainCrashHandlers = ({ app, getPlayerSavesDir }) => {
 
 /**
  * @param {string} modsDir
- * @returns {Promise<{ enabled: Record<string, boolean>, configs: Record<string, Record<string, unknown>> }>}
+ * @returns {Promise<{ enabled: Record<string, boolean>, configs: Record<string, Record<string, unknown>>, betaUpdates?: boolean }>}
  */
 const readModsConfig = async (modsDir) => {
     const configPath = getConfigPath(modsDir);
     try {
         const raw = await fsp.readFile(configPath, "utf-8");
         const parsed = JSON.parse(raw);
-        return {
+        /** @type {{ enabled: Record<string, boolean>, configs: Record<string, Record<string, unknown>>, betaUpdates?: boolean }} */
+        const out = {
             enabled: parsed && typeof parsed.enabled === "object" && parsed.enabled !== null ? parsed.enabled : {},
             configs: parsed && typeof parsed.configs === "object" && parsed.configs !== null ? parsed.configs : {},
         };
+        if (parsed && typeof parsed.betaUpdates === "boolean") {
+            out.betaUpdates = parsed.betaUpdates;
+        }
+        return out;
     } catch (err) {
         const code = err && typeof err === "object" && "code" in err ? err.code : null;
         if (code !== "ENOENT") {
@@ -394,7 +399,7 @@ const readModsConfig = async (modsDir) => {
 
 /**
  * @param {string} modsDir
- * @param {{ enabled: Record<string, boolean>, configs: Record<string, Record<string, unknown>> }} config
+ * @param {{ enabled: Record<string, boolean>, configs: Record<string, Record<string, unknown>>, betaUpdates?: boolean }} config
  */
 const writeModsConfig = async (modsDir, config) => {
     const configPath = getConfigPath(modsDir);
@@ -575,7 +580,7 @@ const createModRequestHandler = ({ rootDir, getPlayerSavesDir, fetchLatestReleas
     const loaderPath = path.join(rootDir, "electron", "mod-loader.js");
     const modloaderVersionPath = path.join(rootDir, "electron", "modloader-version.json");
     const errorReportingPath = path.join(rootDir, "dist", "error-reporting.json");
-    /** @type {{ checkedAt: number, currentVersion: string, latestVersion: string | null, updateAvailable: boolean, releaseUrl: string | null } | null} */
+    /** @type {{ checkedAt: number, currentVersion: string, betaUpdates: boolean, latestVersion: string | null, updateAvailable: boolean, releaseUrl: string | null } | null} */
     let cachedUpdateStatus = null;
 
     const MAX_CONSOLE_LOGS = 500;
@@ -620,30 +625,41 @@ const createModRequestHandler = ({ rootDir, getPlayerSavesDir, fetchLatestReleas
         }
     };
 
-    const readModloaderVersion = async () => {
+    const readModloaderMeta = async () => {
         try {
             const raw = await fsp.readFile(modloaderVersionPath, "utf-8");
             const parsed = JSON.parse(raw);
-            return typeof parsed.version === "string" && parsed.version.trim() ? parsed.version.trim() : null;
+            return {
+                version: typeof parsed.version === "string" && parsed.version.trim() ? parsed.version.trim() : null,
+                testedGameRelease:
+                    typeof parsed.testedGameRelease === "string" && parsed.testedGameRelease.trim()
+                        ? parsed.testedGameRelease.trim()
+                        : null,
+            };
         } catch {
-            return null;
+            return { version: null, testedGameRelease: null };
         }
     };
+
+    const readModloaderVersion = async () => (await readModloaderMeta()).version;
 
     const getUpdateStatus = async () => {
         const currentVersion = await readModloaderVersion();
         if (!currentVersion) {
             return { ok: false, currentVersion: null, latestVersion: null, updateAvailable: false, releaseUrl: null };
         }
+        const modsDir = await resolveModsDir(getPlayerSavesDir);
+        const modsConfig = await readModsConfig(modsDir);
+        const includePrereleases = modsConfig.betaUpdates === true;
         const now = Date.now();
         if (
             cachedUpdateStatus &&
             cachedUpdateStatus.currentVersion === currentVersion &&
+            cachedUpdateStatus.betaUpdates === includePrereleases &&
             now - cachedUpdateStatus.checkedAt < UPDATE_CHECK_TTL_MS
         ) {
             return { ok: true, ...cachedUpdateStatus };
         }
-        const modsDir = await resolveModsDir(getPlayerSavesDir);
         const cachePath = path.join(path.dirname(modsDir), "modloader-update-cache.json");
         try {
             const diskRaw = await fsp.readFile(cachePath, "utf-8");
@@ -651,12 +667,14 @@ const createModRequestHandler = ({ rootDir, getPlayerSavesDir, fetchLatestReleas
             if (
                 disk &&
                 disk.currentVersion === currentVersion &&
+                disk.betaUpdates === includePrereleases &&
                 typeof disk.checkedAt === "number" &&
                 now - disk.checkedAt < UPDATE_CHECK_TTL_MS
             ) {
                 cachedUpdateStatus = {
                     checkedAt: disk.checkedAt,
                     currentVersion,
+                    betaUpdates: includePrereleases,
                     latestVersion: typeof disk.latestVersion === "string" ? disk.latestVersion : null,
                     updateAvailable: Boolean(disk.updateAvailable),
                     releaseUrl: typeof disk.releaseUrl === "string" ? disk.releaseUrl : null,
@@ -667,7 +685,6 @@ const createModRequestHandler = ({ rootDir, getPlayerSavesDir, fetchLatestReleas
             // Cache miss or unreadable; continue to live check.
         }
         try {
-            const includePrereleases = currentVersion.includes("-");
             const latest = await fetchLatestRelease(includePrereleases);
             if (!latest || !latest.version) {
                 return { ok: false, currentVersion, latestVersion: null, updateAvailable: false, releaseUrl: null };
@@ -675,6 +692,7 @@ const createModRequestHandler = ({ rootDir, getPlayerSavesDir, fetchLatestReleas
             const nextStatus = {
                 checkedAt: now,
                 currentVersion,
+                betaUpdates: includePrereleases,
                 latestVersion: latest.version,
                 updateAvailable: compareModloaderSemver(latest.version, currentVersion) > 0,
                 releaseUrl: latest.releaseUrl || null,
@@ -739,9 +757,12 @@ const createModRequestHandler = ({ rootDir, getPlayerSavesDir, fetchLatestReleas
         if (url.pathname === "/api/mods" && req.method === "GET") {
             const modsDir = await resolveModsDir(getPlayerSavesDir);
             const listed = await listMods(modsDir);
+            const loaderMeta = await readModloaderMeta();
             const data = {
                 ...listed,
                 gameRelease: await readGameRelease(),
+                modloaderVersion: loaderMeta.version,
+                testedGameRelease: loaderMeta.testedGameRelease,
             };
             if (url.searchParams.get("enabled") === "1") {
                 data.mods = data.mods.filter((m) => m.enabled && !m.error);

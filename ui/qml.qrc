@@ -1,5 +1,8 @@
 <RCC>
     <qresource prefix="/">
         <file>Main.qml</file>
+        <file alias="icons/logo128.png">../assets/logo128.png</file>
+        <file alias="icons/logo256.png">../assets/logo256.png</file>
+        <file alias="icons/logo512.png">../assets/logo512.png</file>
     </qresource>
 </RCC>

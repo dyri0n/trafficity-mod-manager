@@ -381,6 +381,94 @@ test("loader addOverlay isolates click/mousedown/wheel propagation", async () =>
     }
 });
 
+test("loader game.UI_CONTAINERS, getUiContainer, and addOverlay({ slot }) mount and re-attach on remount", async () => {
+    const makeEl = (tag = "div") => {
+        const el = {
+            tag,
+            id: "",
+            style: {},
+            innerHTML: "",
+            attrs: new Map(),
+            children: [],
+            parentElement: null,
+            setAttribute(k, v) { this.attrs.set(k, String(v)); },
+            getAttribute(k) { return this.attrs.get(k) ?? null; },
+            addEventListener() {},
+            querySelector: () => makeEl("div"),
+            querySelectorAll: () => [],
+            appendChild(child) {
+                if (child.parentElement && Array.isArray(child.parentElement.children)) {
+                    const idx = child.parentElement.children.indexOf(child);
+                    if (idx !== -1) child.parentElement.children.splice(idx, 1);
+                }
+                child.parentElement = this;
+                this.children.push(child);
+                return child;
+            },
+        };
+        return el;
+    };
+
+    let topRightContainer = null;
+    let observerCallback = null;
+    const body = makeEl("body");
+
+    globalThis.window = { addEventListener() {} };
+    globalThis.MutationObserver = class {
+        constructor(cb) { observerCallback = cb; }
+        observe() {}
+        disconnect() {}
+    };
+    globalThis.document = {
+        head: makeEl("head"),
+        body,
+        getElementById: () => null,
+        querySelector: (sel) => (sel === ".top-right-controls" ? topRightContainer : null),
+        createElement: (tag) => makeEl(tag),
+    };
+    globalThis.XMLHttpRequest = class {
+        open() {}
+        send() {
+            this.status = 200;
+            this.responseText = JSON.stringify({ mods: [], modsDir: "/tmp/mods" });
+        }
+    };
+
+    try {
+        await import(`../runtime/loader.js?t=${Date.now()}-slots`);
+        const mods = globalThis.window.TrafficityMods;
+        assert.equal(mods.game.UI_CONTAINERS["top-right"], ".top-right-controls");
+        assert.equal(mods.game.getUiContainer("top-right"), null);
+
+        // Mounted before .top-right-controls exists: stays detached (not dumped on body)
+        const host = mods.addOverlay("slot-card", "<div>Card</div>", { slot: "top-right" });
+        assert.ok(host);
+        assert.equal(host.getAttribute("data-tmod-slot"), "top-right");
+        assert.equal(host.style.pointerEvents, "auto");
+        assert.equal(host.parentElement, null);
+        assert.equal(body.children.includes(host), false);
+
+        // Once React mounts .top-right-controls, MutationObserver attaches the overlay
+        topRightContainer = makeEl("div");
+        assert.equal(mods.game.getUiContainer("top-right"), topRightContainer);
+        observerCallback();
+        assert.equal(host.parentElement, topRightContainer);
+        assert.equal(topRightContainer.children.includes(host), true);
+
+        // If .top-right-controls remounts (e.g. menu -> new save), overlay re-attaches automatically
+        const nextTopRight = makeEl("div");
+        topRightContainer = nextTopRight;
+        observerCallback();
+        assert.equal(host.parentElement, nextTopRight);
+        assert.equal(nextTopRight.children.includes(host), true);
+    } finally {
+        delete globalThis.window;
+        delete globalThis.document;
+        delete globalThis.XMLHttpRequest;
+        delete globalThis.MutationObserver;
+    }
+});
+
 const liveAsar = resolveDefaultAsarPath();
 test("loader game.on emits ready, cursorModeChange, worldChange, and roadPlaced and unsubscribes cleanly", async () => {
     const winHandlers = new Map();
@@ -879,7 +967,8 @@ test("loader shows fullscreen game-version mismatch notice only when gameRelease
     assert.ok(mismatch, "Expected fullscreen notice for untested gameRelease");
     assert.match(mismatch.innerHTML, /Modloader Version Mismatch/);
 
-    const matched = await runWithRelease("trafficity@1.0.0+77f3b25c56");
+    const pkg = require("../package.json");
+    const matched = await runWithRelease(pkg.trafficity.testedGameRelease);
     assert.equal(matched, null, "Expected no notice when gameRelease matches tested build");
 });
 
@@ -1112,6 +1201,48 @@ test("mod-api /api/update-status checks, caches, invalidates on version bump, an
             assert.equal(data3.currentVersion, "1.4.5");
             assert.equal(data3.updateAvailable, false);
             assert.equal(fetchCalls, 2);
+
+            // Running a -beta build without betaUpdates: true does NOT fetch prereleases
+            await fsp.writeFile(
+                path.join(rootDir, "electron", "modloader-version.json"),
+                JSON.stringify({ version: "1.4.6-beta" }),
+            );
+            /** @type {boolean[]} */
+            const prereleaseFlags = [];
+            const betaHandler = createModRequestHandler({
+                rootDir,
+                getPlayerSavesDir: async () => path.join(tmp, "userData", "saves"),
+                fetchLatestRelease: async (includePrereleases) => {
+                    prereleaseFlags.push(Boolean(includePrereleases));
+                    return includePrereleases
+                        ? { version: "1.4.6-beta.2", releaseUrl: "https://github.com/dyri0n/trafficity-mod-manager/releases/tag/v1.4.6-beta.2" }
+                        : { version: "1.4.5", releaseUrl: "https://github.com/dyri0n/trafficity-mod-manager/releases/tag/v1.4.5" };
+                },
+            });
+            const betaServer = http.createServer(async (req, res) => {
+                const url = new URL(req.url || "/", "http://127.0.0.1");
+                await betaHandler(req, res, url);
+            });
+            await new Promise((resolve) => betaServer.listen(0, "127.0.0.1", resolve));
+            const betaPort = betaServer.address().port;
+            try {
+                const stableOnlyRes = await fetch(`http://127.0.0.1:${betaPort}/api/update-status`);
+                const stableOnlyData = await stableOnlyRes.json();
+                assert.equal(stableOnlyData.updateAvailable, false);
+                assert.deepEqual(prereleaseFlags, [false]);
+
+                await fsp.writeFile(
+                    path.join(path.dirname(modsDir), "mods-config.json"),
+                    JSON.stringify({ enabled: {}, configs: {}, betaUpdates: true }),
+                );
+                const optInRes = await fetch(`http://127.0.0.1:${betaPort}/api/update-status`);
+                const optInData = await optInRes.json();
+                assert.equal(optInData.updateAvailable, true);
+                assert.equal(optInData.latestVersion, "1.4.6-beta.2");
+                assert.deepEqual(prereleaseFlags, [false, true]);
+            } finally {
+                betaServer.close();
+            }
         } finally {
             server.close();
         }

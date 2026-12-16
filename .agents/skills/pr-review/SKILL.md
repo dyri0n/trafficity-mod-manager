@@ -25,15 +25,20 @@ Never overwrite uncommitted local work. Fetch the PR ref and metadata read-only 
 # Replace <N> with the PR number
 curl -sS "https://api.github.com/repos/dyri0n/trafficity-mod-manager/pulls/<N>" \
   | node -e 'const p=JSON.parse(require("fs").readFileSync(0,"utf8")); console.log({number:p.number,title:p.title,user:p.user?.login,state:p.state,base:p.base?.ref,head:p.head?.label,changed_files:p.changed_files,additions:p.additions,deletions:p.deletions,body:p.body});'
+curl -sS "https://api.github.com/repos/dyri0n/trafficity-mod-manager/issues/<N>/comments" \
+  | node -e 'const cs=JSON.parse(require("fs").readFileSync(0,"utf8")); console.log((Array.isArray(cs)?cs:[]).map(c=>({user:c.user?.login,created_at:c.created_at,body:c.body})));'
+curl -sS "https://api.github.com/repos/dyri0n/trafficity-mod-manager/pulls/<N>/comments" \
+  | node -e 'const cs=JSON.parse(require("fs").readFileSync(0,"utf8")); console.log((Array.isArray(cs)?cs:[]).map(c=>({user:c.user?.login,path:c.path,created_at:c.created_at,body:c.body})));'
 
 git fetch origin pull/<N>/head:pr-<N>
-git diff --stat origin/main...pr-<N>
-git diff origin/main...pr-<N>
+# Diff against the PR's actual base branch (typically `beta` for code/feature PRs, `main` for community `registry.json` PRs)
+git diff --stat origin/<base>...pr-<N>
+git diff origin/<base>...pr-<N>
 ```
 
-Classify the PR into one or both tracks:
-- **Track A — Community Mod / `registry.json` PR**: touches `registry.json` (adding or updating a community mod).
-- **Track B — Code / Docs / Example Mod PR**: touches `src/`, `runtime/`, `types/`, `examples/`, `ui/`, `test/`, `.github/`, or `docs/`.
+Check target branch hygiene:
+- **Track A — Community Mod / `registry.json` PR**: touches `registry.json` (adding or updating a community mod). May target `main` directly (remember to sync `main` back into `beta` after merging).
+- **Track B — Code / Docs / Example Mod PR**: touches `src/`, `runtime/`, `types/`, `examples/`, `ui/`, `test/`, `.github/`, or `docs/`. Should target `beta` (unless it is an emergency hotfix for `main`).
 
 ---
 
@@ -103,7 +108,9 @@ If code or example files changed:
 
 Present a concise report to the maintainer with:
 
-1. **Summary**: 1–2 sentences on what the PR does and which track(s) it falls under.
+1. **Summary & Discussion**:
+   - 1–2 sentences on what the PR does and which track(s) it falls under.
+   - Brief recap of what is being discussed in the PR thread (PR description, author replies, and prior review comments), explicitly stating whether each previously raised point, question, or requested fix was actually addressed in the latest diff/ZIP.
 2. **Verdict**:
    - **Approve** (safe to merge)
    - **Request Changes** (list exact blockers)

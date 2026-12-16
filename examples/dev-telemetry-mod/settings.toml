@@ -25,3 +25,29 @@ min = 0
 max = 3
 label = "Decimal Places"
 description = "Number of decimal places shown for satisfaction percentages."
+
+[show_pollution_cells]
+value = true
+type = "boolean"
+label = "Show Pollution Cell Numbers"
+description = "Draw the resultant pollution value inside each visible grid cell when the Pollution view is active."
+
+[pollution_cells_hotkey]
+value = "Alt+p"
+type = "string"
+label = "Pollution Cells Toggle Hotkey"
+description = "Keyboard shortcut to toggle the pollution cell numbers overlay (default: Alt+P)."
+
+[pollution_cell_decimals]
+value = 2
+type = "number"
+min = 0
+max = 3
+label = "Pollution Cell Decimals"
+description = "Decimal places shown inside each pollution grid cell."
+
+[hide_zero_pollution_cells]
+value = true
+type = "boolean"
+label = "Hide Zero Pollution Cells"
+description = "Skip drawing 0.00 on completely clean cells to keep the map readable."

@@ -2,10 +2,14 @@
   "id": "measuring-grid",
   "name": "Measuring Grid & Snap Overlay",
   "version": "1.1.0",
-  "modloaderVersion": "1.4.4",
+  "modloaderVersion": "1.4.6",
   "author": "Trafficity Mod Manager",
   "description": "Togglable world measuring grid (Alt+G) calibrated to road step spacing (3u) and lane width (20u), with [ and ] granularity controls and optional Alt+S road-point snapping.",
-  "optionalDependencies": ["snap-perf-fix"],
+  "optionalDependencies": [
+    "snap-perf-fix"
+  ],
   "entry": "mod.js",
-  "styles": ["style.css"]
+  "styles": [
+    "style.css"
+  ]
 }

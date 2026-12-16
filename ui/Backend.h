@@ -110,6 +110,7 @@ public:
     Q_INVOKABLE void openApiDocs();
     Q_INVOKABLE void openModdingGuide();
     Q_INVOKABLE void openGame();
+    Q_INVOKABLE void createDesktopShortcut();
     Q_INVOKABLE void clearLog();
     Q_INVOKABLE QVariantMap loadWindowGeometry() const;
     Q_INVOKABLE void saveWindowGeometry(int width, int height, bool maximized);
@@ -128,6 +129,7 @@ signals:
 private:
     QString findRepoRoot() const;
     QString configFilePath() const;
+    void syncBetaUpdatesToModsConfig() const;
     void appendLog(const QString &line);
     void runPatcherArgs(const QStringList &args, bool isStatusQuery);
     void runNodeAsync(const QStringList &args, const std::function<void(int, const QByteArray &)> &onDone);
@@ -135,11 +137,15 @@ private:
     void syncModsWatcher();
     static bool copyDirRecursive(const QString &srcPath, const QString &dstPath);
 
+#ifndef TMOD_VERSION
+#define TMOD_VERSION "0.0.0-dev"
+#endif
+
     QString m_repoRoot;
     QString m_gameDir;
     QString m_modsDir;
     QString m_gameRelease;
-    QString m_modloaderVersion = QStringLiteral("1.4.5");
+    QString m_modloaderVersion = QStringLiteral(TMOD_VERSION);
     QString m_statusText = QStringLiteral("Checking...");
     bool m_isPatched = false;
     bool m_isFound = false;

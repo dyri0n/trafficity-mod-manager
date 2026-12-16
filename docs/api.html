@@ -448,9 +448,9 @@ mods.use("redo")?.redo();</code></pre>
       </div>
 
       <div class="method-card">
-        <div class="method-sig">TrafficityMods.addOverlay(id, htmlOrNode) -&gt; HTMLDivElement | null</div>
+        <div class="method-sig">TrafficityMods.addOverlay(id, htmlOrNode, options?) -&gt; HTMLDivElement | null</div>
         <p>
-          Mounts or updates a persistent <code>&lt;div id="tmod-overlay-&lt;id&gt;"&gt;</code> element in <code>document.body</code> with automatic mouse/wheel event isolation. Returns the host element when mounted synchronously (or <code>null</code> if deferred until <code>DOMContentLoaded</code>).
+          Mounts or updates a persistent <code>&lt;div id="tmod-overlay-&lt;id&gt;"&gt;</code> element with automatic mouse/wheel event isolation. Pass <code>{ slot: "top-right" | "top-left" | "top-center" | "toolbar" | "pill-dock" | "map" }</code> (or a CSS selector) to attach directly inside a native Trafficity HUD container so cards stack cleanly with native gaps and auto-reattach across menu/save reloads, or <code>{ dock: true }</code> as shorthand for <code>{ slot: "pill-dock" }</code>. Returns the host element when mounted synchronously (or <code>null</code> if deferred until <code>DOMContentLoaded</code>).
         </p>
       </div>
 
@@ -693,9 +693,24 @@ mods.use("redo")?.redo();</code></pre>
             <td>Appends custom info lines to the clicked building inspection panel (<code>BuildingViewPanel</code>) and auto-expands the panel height. Returns an unsubscribe function.</td>
           </tr>
           <tr>
-            <td><code>game.onPollutionDiffusion(handler)</code> / <code>game.refreshPollutionOverlay()</code></td>
-            <td><code>() =&gt; void</code> / <code>void</code></td>
-            <td>Runs <code>handler(pollutionGrid, { saveState, cellSize, getBuildingDefinition })</code> after each pollution diffusion step, and immediately redraws <code>pollutionOverlayBitmap</code> on demand.</td>
+            <td><code>game.UI_CONTAINERS</code> / <code>game.getUiContainer(slot)</code></td>
+            <td><code>Record</code> / <code>HTMLElement | null</code></td>
+            <td>Maps semantic HUD/UI container slots (<code>"top-right"</code>, <code>"top-left"</code>, <code>"top-center"</code>, <code>"toolbar"</code>, <code>"pill-dock"</code>, <code>"map"</code>) to Trafficity's native DOM containers and resolves the live element (or accepts a custom CSS selector). Prefer <code>modApi.addOverlay(id, content, { slot })</code> for automatic remounting and pointer isolation.</td>
+          </tr>
+          <tr>
+            <td><code>game.getTrafficLightStatus(id)</code> / <code>game.setTrafficLightPhase(id, phaseId, opts?)</code> / <code>game.getEditingIntersection()</code></td>
+            <td><code>Status | null</code> / <code>boolean</code> / <code>Intersection | null</code></td>
+            <td>Reads live signal state (<code>currentPhaseId</code>, <code>nextPhaseId</code>, <code>timeRemainingSeconds</code>, <code>areAmberLightsShowing</code>, <code>laneStates</code>), switches an intersection's active phase (or triggers amber lead-in) and updates its map circles, and returns the intersection currently open in the editor.</td>
+          </tr>
+          <tr>
+            <td><code>game.VIEWS</code> / <code>game.getViewMode()</code> / <code>game.on("viewChange", fn)</code></td>
+            <td><code>Record</code> / <code>string | null</code> / <code>() =&gt; void</code></td>
+            <td>Maps Trafficity map-overlay views (<code>NORMAL</code>, <code>POLLUTION</code>, <code>CAR_NOISE</code>, <code>STREET_NOISE</code>, <code>HIGHWAY_NOISE</code>, <code>TRAFFIC_JAM_NOISE</code>, <code>TRAFFIC_FLOW</code>, <code>HAPPINESS</code>, <code>AWAITING_FIRST_TRIP</code>), reads the active <code>saveState.viewMode</code>, and notifies listeners when switching views.</td>
+          </tr>
+          <tr>
+            <td><code>game.onPollutionDiffusion(handler)</code> / <code>game.reapplyPollutionMitigation()</code> / <code>game.refreshPollutionOverlay()</code></td>
+            <td><code>() =&gt; void</code> / <code>void</code> / <code>void</code></td>
+            <td>Runs <code>handler(pollutionGrid, { saveState, cellSize, getBuildingDefinition, rawValues })</code> after each pollution diffusion step (with an un-scrubbed <code>rawValues</code> diffusion buffer), re-applies mitigation from <code>rawValues</code> on demand (e.g. after placing/deleting a purifier), and redraws <code>pollutionOverlayBitmap</code> immediately.</td>
           </tr>
           <tr>
             <td><code>game.getMoney()</code> / <code>game.addMoney(amount, opts?)</code></td>
