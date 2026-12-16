@@ -25,8 +25,8 @@ test("buildSatisfactionSection formats overall, factor rows, targets, velocities
     assert.equal(pickSatisfactionColor(0.5), "#facc15");
     assert.equal(pickSatisfactionColor(0.2), "#f87171");
     assert.equal(formatPercent(0.729, 1), "72.9%");
-    assert.equal(formatVelocity(0.031, 1), "▲3.1%");
-    assert.equal(formatVelocity(-0.029, 1), "▼2.9%");
+    assert.equal(formatVelocity(0.031, 1), "▲3.1%/s");
+    assert.equal(formatVelocity(-0.029, 1), "▼2.9%/s");
 
     const section = buildSatisfactionSection({
         overall: 0.729,
@@ -41,7 +41,7 @@ test("buildSatisfactionSection formats overall, factor rows, targets, velocities
     assert.equal(section.rows.length, 3); // Overall + airQuality + commercial (visitorAccess skipped)
     assert.equal(section.rows[0].value, "72.9%");
     assert.equal(section.rows[2].target, "→76.3%");
-    assert.equal(section.rows[2].delta, "▼3.0%");
+    assert.equal(section.rows[2].delta, "▼3.0%/s");
 });
 
 test("setupDevTelemetry registers BuildingViewPanel section via game.getBuildingSatisfaction", () => {

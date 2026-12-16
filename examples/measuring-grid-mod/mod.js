@@ -76,6 +76,7 @@ export const createMeasuringGridController = (game, configApi) => {
     /** @type {HTMLElement | null} */
     let hud = null;
     let snapHookInstalled = false;
+    let lastDrawKey = "";
 
     const saveState = () => {
         configApi.setConfig("measuring-grid", { enabled, snapEnabled, presetIndex });
@@ -111,16 +112,21 @@ export const createMeasuringGridController = (game, configApi) => {
     };
 
     const ensureCanvas = () => {
-        const pixiHost = document.getElementById("pixi");
-        const targetHost = pixiHost || document.body;
-        if (!targetHost) return null;
-
         if (!canvas) {
             canvas = document.createElement("canvas");
             canvas.id = "tmod-measuring-grid-canvas";
+            if (typeof configApi.addOverlay === "function") {
+                configApi.addOverlay("measuring-grid-canvas", canvas, { slot: "map" });
+                return canvas;
+            }
         }
-        if (canvas.parentElement !== targetHost) {
-            targetHost.appendChild(canvas);
+        if (typeof configApi.addOverlay !== "function") {
+            const pixiHost = document.getElementById("pixi");
+            const targetHost = pixiHost || document.body;
+            if (!targetHost) return null;
+            if (canvas.parentElement !== targetHost) {
+                targetHost.appendChild(canvas);
+            }
         }
         return canvas;
     };
@@ -152,68 +158,79 @@ export const createMeasuringGridController = (game, configApi) => {
         }
         const c = ensureCanvas();
         const cam = game.getCameraState ? game.getCameraState() : null;
-        if (c && cam) {
+        if (c && !cam) {
+            if (lastDrawKey !== "nocam") {
+                lastDrawKey = "nocam";
+                const ctx = c.getContext("2d");
+                if (ctx) ctx.clearRect(0, 0, c.width, c.height);
+            }
+        } else if (c && cam) {
             const dpr = window.devicePixelRatio || 1;
             const cssW = Math.max(1, Math.round(cam.width));
             const cssH = Math.max(1, Math.round(cam.height));
-            const pxW = Math.round(cssW * dpr);
-            const pxH = Math.round(cssH * dpr);
-            if (c.width !== pxW || c.height !== pxH) {
-                c.width = pxW;
-                c.height = pxH;
-            }
-            const ctx = c.getContext("2d");
-            if (ctx) {
-                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                ctx.clearRect(0, 0, cssW, cssH);
+            const stepWorld = getStepWorld();
+            const drawKey = `${cam.x.toFixed(1)},${cam.y.toFixed(1)},${cam.zoom.toFixed(4)},${cssW},${cssH},${dpr},${stepWorld}`;
+            if (drawKey !== lastDrawKey) {
+                lastDrawKey = drawKey;
+                const pxW = Math.round(cssW * dpr);
+                const pxH = Math.round(cssH * dpr);
+                if (c.width !== pxW || c.height !== pxH) {
+                    c.width = pxW;
+                    c.height = pxH;
+                }
+                const ctx = c.getContext("2d");
+                if (ctx) {
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                    ctx.clearRect(0, 0, cssW, cssH);
 
-                const preset = getPreset();
-                const { vertical, horizontal } = computeGridLines({
-                    camX: cam.x,
-                    camY: cam.y,
-                    zoom: cam.zoom,
-                    width: cssW,
-                    height: cssH,
-                    stepWorld: getStepWorld(),
-                    majorEvery: preset.majorEvery,
-                });
+                    const preset = getPreset();
+                    const { vertical, horizontal } = computeGridLines({
+                        camX: cam.x,
+                        camY: cam.y,
+                        zoom: cam.zoom,
+                        width: cssW,
+                        height: cssH,
+                        stepWorld,
+                        majorEvery: preset.majorEvery,
+                    });
 
-                ctx.lineWidth = 1;
-                ctx.beginPath();
-                ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
-                for (const l of vertical) {
-                    if (!l.major) {
-                        const x = Math.round(l.pos) + 0.5;
-                        ctx.moveTo(x, 0);
-                        ctx.lineTo(x, cssH);
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+                    for (const l of vertical) {
+                        if (!l.major) {
+                            const x = Math.round(l.pos) + 0.5;
+                            ctx.moveTo(x, 0);
+                            ctx.lineTo(x, cssH);
+                        }
                     }
-                }
-                for (const l of horizontal) {
-                    if (!l.major) {
-                        const y = Math.round(l.pos) + 0.5;
-                        ctx.moveTo(0, y);
-                        ctx.lineTo(cssW, y);
+                    for (const l of horizontal) {
+                        if (!l.major) {
+                            const y = Math.round(l.pos) + 0.5;
+                            ctx.moveTo(0, y);
+                            ctx.lineTo(cssW, y);
+                        }
                     }
-                }
-                ctx.stroke();
+                    ctx.stroke();
 
-                ctx.beginPath();
-                ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
-                for (const l of vertical) {
-                    if (l.major) {
-                        const x = Math.round(l.pos) + 0.5;
-                        ctx.moveTo(x, 0);
-                        ctx.lineTo(x, cssH);
+                    ctx.beginPath();
+                    ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+                    for (const l of vertical) {
+                        if (l.major) {
+                            const x = Math.round(l.pos) + 0.5;
+                            ctx.moveTo(x, 0);
+                            ctx.lineTo(x, cssH);
+                        }
                     }
-                }
-                for (const l of horizontal) {
-                    if (l.major) {
-                        const y = Math.round(l.pos) + 0.5;
-                        ctx.moveTo(0, y);
-                        ctx.lineTo(cssW, y);
+                    for (const l of horizontal) {
+                        if (l.major) {
+                            const y = Math.round(l.pos) + 0.5;
+                            ctx.moveTo(0, y);
+                            ctx.lineTo(cssW, y);
+                        }
                     }
+                    ctx.stroke();
                 }
-                ctx.stroke();
             }
         }
         rafId = requestAnimationFrame(drawFrame);

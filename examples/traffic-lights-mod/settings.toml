@@ -1,0 +1,33 @@
+# Traffic Lights Plus configuration
+
+[enable_single_turn_coloring]
+value = true
+type = "boolean"
+label = "Single-Turn Coloring & Controls"
+description = "Show expanded per-turn connection HUD with solid (front), white-striped (left), and black-striped (right) arrows, hover outline brought to front, and individual turn toggles."
+
+[enable_traffic_light_sync]
+value = true
+type = "boolean"
+label = "Traffic Light Sync (Green Wave)"
+description = "Enable linking Group A of one traffic light to trigger Group A' of another traffic light after a configurable second offset."
+
+[hud_panel_scale]
+value = 1.25
+type = "number"
+min = 1.0
+max = 1.6
+label = "HUD Panel Scale"
+description = "Scale multiplier for the expanded Traffic Lights Plus SVG and control panel (1.0 = compact, 1.25 = default, 1.6 = large)."
+
+[graceful_amber_on_sync]
+value = true
+type = "boolean"
+label = "Graceful Amber Lead-In"
+description = "Show a 1.5s amber warning before switching the synced target intersection (starts 1.5s early when offset >= 1.5s so green lands on the exact target second)."
+
+[show_sync_links_on_map]
+value = true
+type = "boolean"
+label = "Show Sync Links on Map"
+description = "Draw directional sync arrows and offset labels on the map while editing a traffic light."

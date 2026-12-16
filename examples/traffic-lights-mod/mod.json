@@ -1,0 +1,12 @@
+{
+  "id": "traffic-lights",
+  "name": "Traffic Lights Plus",
+  "version": "1.0.0",
+  "modloaderVersion": "1.4.7",
+  "author": "Trafficity Mod Manager",
+  "description": "Single-turn connection coloring & individual turn toggles (solid front, white-striped left, black-striped right) plus phase-offset green-wave traffic light syncing.",
+  "entry": "mod.js",
+  "styles": [
+    "style.css"
+  ]
+}
