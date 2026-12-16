@@ -238,7 +238,56 @@ declare global {
         cursorModeChange: (mode: string | null, prevMode: string | null) => void;
         viewChange: (viewMode: TrafficityViewMode, prevViewMode: TrafficityViewMode) => void;
         worldChange: (worldRevision: number, prevRevision: number) => void;
+        worldLoad: (saveState: TrafficitySaveState) => void;
         roadPlaced: (info: { entriesCount: number; worldRevision: number | null }) => void;
+    }
+
+    /** Optional guards for `mods.bindKey`. */
+    interface TrafficityKeyBindOptions {
+        /** Skip invoking the handler (and let the key pass through) when a modal dialog is open. */
+        ignoreModals?: boolean;
+    }
+
+    /** Listener options for `mods.onMouse`, combining DOM listener flags with built-in UI/modal guards. */
+    interface TrafficityMouseOptions extends AddEventListenerOptions {
+        /** Skip invoking the handler when a modal dialog is open. */
+        ignoreModals?: boolean;
+        /** Skip invoking the handler when `event.target` is inside game/mod UI (`game.isUiTarget`). */
+        ignoreUi?: boolean;
+    }
+
+    /** Metadata passed as the 6th argument to `onRenderWorld`. */
+    interface TrafficityBuildingRenderMeta {
+        /** True when rendering a draft building placement ghost rather than a placed building. */
+        isPreview: boolean;
+        /** True when updating existing graphics (`updateBuildingGraphics`); false on initial creation (`createBuildingGraphicsParts`). */
+        isUpdate: boolean;
+    }
+
+    /** Pollution grid configuration and overlay render cutoffs returned by `game.getPollutionConfig()`. */
+    interface TrafficityPollutionConfig {
+        /** World units per pollution grid cell (e.g. `80`). */
+        cellSize: number;
+        /** Derived pollution cutoff where Trafficity's red pollution overlay begins rendering (default `0.2`). */
+        startCutoff: number;
+        /** Derived pollution cutoff where Trafficity's red pollution overlay reaches full opacity (default `0.4`). */
+        fullCutoff: number;
+        /** Maximum alpha opacity of Trafficity's red pollution overlay (default `0.7`). */
+        maxOpacity: number;
+    }
+
+    /** Live pollution grid snapshot returned by `game.getPollutionGrid()`. */
+    interface TrafficityPollutionGridSnapshot {
+        /** Underlying engine pollution grid instance. */
+        grid: TrafficityPollutionGrid;
+        /** Flat row-major (`y * width + x`) `Float32Array` of resultant pollution values (`0..1`). */
+        values: Float32Array;
+        /** Number of grid columns (`X`). */
+        width: number;
+        /** Number of grid rows (`Y`). */
+        height: number;
+        /** World units per grid cell. */
+        cellSize: number;
     }
 
     /** PixiJS v8 graphics drawing primitive used for world overlays and radius rings. */
@@ -731,6 +780,22 @@ declare global {
         INTERSECTION_PATHS: {
             updateIntersectionConnectionPaths(laneSections: unknown, intersection: TrafficityIntersectionRecord, gameState?: TrafficityGameState): void;
         };
+        INTERSECTION_TOOLBAR: {
+            IntersectionToolbar: (props: { gameState: TrafficityGameState }) => unknown;
+        };
+        INTERSECTION_SVG: {
+            IntersectionSVG: unknown;
+        };
+        REACT: {
+            useState: <T>(init: T | (() => T)) => [T, (next: T | ((prev: T) => T)) => void];
+            useEffect: (fn: () => void | (() => void), deps?: unknown[]) => void;
+            useCallback: <T extends Function>(fn: T, deps: unknown[]) => T;
+            useMemo: <T>(fn: () => T, deps: unknown[]) => T;
+            useRef: <T>(init: T) => { current: T };
+            createElement: (type: unknown, props?: Record<string, unknown> | null, ...children: unknown[]) => unknown;
+            Fragment: unknown;
+        };
+        RENDER_COLORS: Record<string, unknown>;
         ROUNDABOUT_PLACEMENT: {
             getPlaceRoundaboutResultForSize(gameState: TrafficityGameState, center: { x: number; y: number }, size: string): TrafficityRoundaboutResult;
             evaluatePlaceRoundaboutDraftPlacement(...args: unknown[]): { isPlacementBlocked: boolean; blockedReasonLabel?: string | null };
@@ -819,6 +884,41 @@ declare global {
             HAPPINESS: "happiness";
             AWAITING_FIRST_TRIP: "awaiting-first-trip";
         }>;
+        /** Official map of Trafficity CSS custom properties (`:root` / `html.dark-mode`). */
+        readonly CSS_VARS: Readonly<{
+            FONT_FAMILY: "--font-family";
+            TEXT_COLOR: "--ui-text-color";
+            FROST_BG: "--ui-frost-bg";
+            FROST_BG_STRONG: "--ui-frost-bg-strong";
+            TOOLTIP_BG: "--ui-tooltip-bg";
+            CHROME_BORDER: "--ui-chrome-border";
+            CHROME_SHADOW: "--ui-chrome-shadow";
+            DIALOG_SHADOW: "--ui-dialog-shadow";
+            BORDER_GRAY: "--border-gray";
+            HOVER_BG: "--hover-background";
+            SELECTED_FILL: "--selected-fill";
+            SELECTED_OUTLINE: "--selected-outline";
+            SELECTED_ACCENT: "--selected-accent";
+            BLOCKED_COLOR: "--ui-blocked-color";
+            MULTI_BUTTON_BG: "--ui-multi-button-bg";
+            MULTI_BUTTON_DIVIDER: "--ui-multi-button-divider";
+            MULTI_BUTTON_HOVER: "--ui-multi-button-hover";
+            WORLD_BG: "--world-loading-bg";
+        }>;
+        /** Official map of reusable native Trafficity UI shell and control CSS classes. */
+        readonly UI_CLASSES: Readonly<{
+            CHROME_SHELL: string;
+            INTERSECTION_WINDOW: string;
+            INTERSECTION_DIVIDER: string;
+            PHASE_CARD: string;
+            PHASE_CONTAINER: string;
+            PHASE_CONTROL_BTN: string;
+            DURATION_ARROW_BTN: string;
+            MULTI_BUTTON: string;
+            MULTI_BUTTON_OPTION: string;
+        }>;
+        /** Read the live computed CSS values of Trafficity's theme tokens (`CSS_VARS`) for the active light/dark mode. */
+        getThemeTokens(): Record<string, string>;
         /** Return the active map-overlay view mode (`saveState.viewMode`), or `null` if no city is loaded. */
         getViewMode(): TrafficityViewMode | null;
         /** Return the intersection currently open in Trafficity's intersection editor, or `null`. */
@@ -926,8 +1026,20 @@ declare global {
         /** Look up a vanilla or custom building definition record by `type`, or `null` if unavailable. */
         getBuildingDefinition(type: string): TrafficityBuildingDefinition | null;
 
-        /** Read Trafficity's pollution grid configuration (`{ cellSize }`). */
-        getPollutionConfig(): { cellSize: number };
+        /** Read Trafficity's pollution grid configuration (`{ cellSize, startCutoff, fullCutoff, maxOpacity }`). */
+        getPollutionConfig(): TrafficityPollutionConfig;
+
+        /** Return the active city's pollution grid buffer and dimensions, or `null` when no city is loaded. */
+        getPollutionGrid(): TrafficityPollutionGridSnapshot | null;
+
+        /** Return whether the active city simulation is currently paused. */
+        isPaused(): boolean;
+
+        /** Return whether a Trafficity modal dialog is currently open. */
+        isModalOpen(): boolean;
+
+        /** Return whether a DOM event target sits inside game/mod UI chrome (toolbars, Mod Manager, overlays, inputs). */
+        isUiTarget(target: EventTarget | null): boolean;
 
         /** Display a colored dashed radius ring whenever a building of `buildingType` is selected in-world. */
         setSelectionRadiusRing(buildingType: string, options: { radius: number; color?: number; alpha?: number }): void;
@@ -1067,6 +1179,31 @@ declare global {
             ) => (gameState: TrafficityGameState, startPoint: TrafficityRoadPointRef, endPoint: TrafficityRoadPointRef) => TrafficityRoadConstructionResult,
         ): () => void;
 
+        /** Wrap Trafficity's `undoLastAction` with a composable wrapper factory (handles Parcel TDZ and `ready` timing). Returns an unsubscribe function. */
+        hookUndo(
+            wrapperFactory: (
+                orig: (
+                    gameState: TrafficityGameState,
+                    history: TrafficityUndoHistory,
+                    deps?: Record<string, unknown>,
+                ) => string,
+            ) => (
+                gameState: TrafficityGameState,
+                history: TrafficityUndoHistory,
+                deps?: Record<string, unknown>,
+            ) => string,
+        ): () => void;
+
+        /**
+         * Composable wrapper for any function export on a `game.MODULES` entry (handles Parcel getter-only exports, TDZ, and `ready` deferral).
+         * Returns an unsubscribe function.
+         */
+        hookModuleExport<TArgs extends unknown[] = unknown[], TRet = unknown>(
+            moduleKey: TrafficityModuleName,
+            exportName: string,
+            wrapperFactory: (orig: (...args: TArgs) => TRet) => (...args: TArgs) => TRet,
+        ): () => void;
+
         /** Return the detected Trafficity game release/version string, or `null`. */
         getGameRelease(): string | null;
     }
@@ -1142,6 +1279,7 @@ declare global {
             gameState: TrafficityGameState,
             pixi: { Container?: unknown; Graphics?: unknown; Sprite?: unknown; Texture?: unknown; CanvasSource?: unknown },
             building: TrafficityCustomBuilding,
+            renderMeta?: TrafficityBuildingRenderMeta,
         ) => void;
     }
 
@@ -1255,9 +1393,14 @@ declare global {
         /**
          * Bind a capture-phase keyboard shortcut (e.g. `"Alt+1"`, `"Shift+Delete"`, `"q"`).
          * Return `false` from `handler` to let the event pass through to Trafficity.
+         * Pass `{ ignoreModals: true }` to automatically skip the binding when a modal dialog is open.
          * Returns an unsubscribe function.
          */
-        bindKey(combo: string, handler: (event: KeyboardEvent) => boolean | void): () => void;
+        bindKey(
+            combo: string,
+            handler: (event: KeyboardEvent) => boolean | void,
+            options?: TrafficityKeyBindOptions,
+        ): () => void;
 
         /** Dispatch a synthetic `keydown` event on `window` without re-triggering `bindKey` handlers. */
         sendSyntheticKey(
@@ -1271,19 +1414,19 @@ declare global {
         onMouse(
             type: "wheel",
             handler: (event: WheelEvent) => void,
-            options?: boolean | AddEventListenerOptions,
+            options?: boolean | TrafficityMouseOptions,
         ): () => void;
         /** Register a capture-phase window mouse/contextmenu listener (ignores synthetic events). Returns an unsubscribe function. */
         onMouse(
             type: "mousedown" | "mousemove" | "mouseup" | "click" | "dblclick" | "contextmenu",
             handler: (event: MouseEvent) => void,
-            options?: boolean | AddEventListenerOptions,
+            options?: boolean | TrafficityMouseOptions,
         ): () => void;
         /** Register a capture-phase window pointer/mouse/wheel listener (ignores synthetic events). Returns an unsubscribe function. */
         onMouse(
             type: string,
             handler: (event: MouseEvent | WheelEvent) => void,
-            options?: boolean | AddEventListenerOptions,
+            options?: boolean | TrafficityMouseOptions,
         ): () => void;
 
         /** Read persisted JSON/`settings.toml` configuration for `modId`, merged over optional `defaults`. */

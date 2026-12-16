@@ -19,7 +19,7 @@
      * }} TrafficityInternalGlobals
      */
     const g = /** @type {typeof globalThis & TrafficityInternalGlobals} */ (globalThis);
-    /** @type {Array<{ combo: string, spec: { ctrl: boolean, shift: boolean, alt: boolean, meta: boolean, code: string, rawKey: string }, handler: (event: KeyboardEvent) => boolean | void }>} */
+    /** @type {Array<{ combo: string, spec: { ctrl: boolean, shift: boolean, alt: boolean, meta: boolean, code: string, rawKey: string }, handler: (event: KeyboardEvent) => boolean | void, ignoreModals?: boolean }>} */
     const keyBindings = [];
     /** @type {Array<{ type: string, wrapped: EventListener, listenerOpts: boolean | AddEventListenerOptions }>} */
     const mouseBindings = [];
@@ -300,6 +300,9 @@
         if (!isEditableTarget(event.target) && event.type === "keydown") {
             for (const binding of [...keyBindings]) {
                 if (matchesCombo(event, binding.spec)) {
+                    if (binding.ignoreModals && game.isModalOpen()) {
+                        continue;
+                    }
                     const result = binding.handler(event);
                     if (result !== false) {
                         event.preventDefault();
@@ -691,6 +694,8 @@
         INTERSECTION_CONNECTIONS: "cC9cU",
         INTERSECTION_GRAPHICS: "gm1Xv",
         INTERSECTION_PATHS: "hC3Yz",
+        INTERSECTION_TOOLBAR: "6zlnf",
+        INTERSECTION_SVG: "cJPTI",
         // Environment & Progression
         POLLUTION_FROM_BUILDINGS: "5x7Vi",
         POLLUTION_GRID: "d9GJQ",
@@ -711,12 +716,49 @@
         PIXI_SPRITE: "4rhnu",
         PIXI_TEXTURE: "bLlTJ",
         PIXI_CANVAS_SOURCE: "8xl7d",
+        REACT: "acw62",
         REACT_JSX: "ayMG0",
+        RENDER_COLORS: "CRTJF",
         THEME: "dD8nW",
         DIFFICULTY: "9colC",
         JOURNEY_TRACE_HISTORY: "dDz4x",
         JOURNEY_METRICS: "dARG3",
         JOURNEY_CONSTANTS: "9M4sb",
+    });
+
+    /** Official map of Trafficity CSS custom properties (`:root` / `html.dark-mode`). */
+    const CSS_VARS = Object.freeze({
+        FONT_FAMILY: "--font-family",
+        TEXT_COLOR: "--ui-text-color",
+        FROST_BG: "--ui-frost-bg",
+        FROST_BG_STRONG: "--ui-frost-bg-strong",
+        TOOLTIP_BG: "--ui-tooltip-bg",
+        CHROME_BORDER: "--ui-chrome-border",
+        CHROME_SHADOW: "--ui-chrome-shadow",
+        DIALOG_SHADOW: "--ui-dialog-shadow",
+        BORDER_GRAY: "--border-gray",
+        HOVER_BG: "--hover-background",
+        SELECTED_FILL: "--selected-fill",
+        SELECTED_OUTLINE: "--selected-outline",
+        SELECTED_ACCENT: "--selected-accent",
+        BLOCKED_COLOR: "--ui-blocked-color",
+        MULTI_BUTTON_BG: "--ui-multi-button-bg",
+        MULTI_BUTTON_DIVIDER: "--ui-multi-button-divider",
+        MULTI_BUTTON_HOVER: "--ui-multi-button-hover",
+        WORLD_BG: "--world-loading-bg",
+    });
+
+    /** Official map of reusable native Trafficity UI shell and control CSS classes. */
+    const UI_CLASSES = Object.freeze({
+        CHROME_SHELL: "top-pack-progress-inner top-chrome-control-shell road-toolbar-chrome",
+        INTERSECTION_WINDOW: "top-pack-progress-inner top-chrome-control-shell road-toolbar-chrome intersection-editing-window",
+        INTERSECTION_DIVIDER: "intersection-editing-divider",
+        PHASE_CARD: "phase-display",
+        PHASE_CONTAINER: "phase-display-container",
+        PHASE_CONTROL_BTN: "phase-control-button",
+        DURATION_ARROW_BTN: "duration-arrow-button",
+        MULTI_BUTTON: "game-multi-button",
+        MULTI_BUTTON_OPTION: "game-multi-button-option",
     });
 
     /** Official map of human-readable HUD/UI container slot names to Trafficity DOM selectors. */
@@ -749,12 +791,31 @@
         () => game.requireModule("ROAD_PLACEMENT"),
         "getRoadConstructionActionWithPlacement",
     );
+    const hookUndoImpl = createComposableExportHook(
+        () => /** @type {Record<string, unknown> | null} */ (/** @type {unknown} */ (g.__trafficityUndoModule || null)),
+        "undoLastAction",
+    );
+    /** @type {Map<string, (wrapperFactory: (orig: (...args: unknown[]) => unknown) => ((...args: unknown[]) => unknown)) => () => void>} */
+    const moduleExportHooks = new Map();
 
     /** @type {TrafficityGameFacade} */
     const game = {
         MODULES: ROUTER_MODULES,
         UI_CONTAINERS,
         VIEWS,
+        CSS_VARS,
+        UI_CLASSES,
+        getThemeTokens: () => {
+            /** @type {Record<string, string>} */
+            const out = {};
+            const style = typeof document !== "undefined" && typeof getComputedStyle === "function" && document.documentElement
+                ? getComputedStyle(document.documentElement)
+                : null;
+            for (const [key, cssVar] of Object.entries(CSS_VARS)) {
+                out[key] = style ? style.getPropertyValue(cssVar).trim() : "";
+            }
+            return out;
+        },
         getUiContainer: (slot) => {
             if (typeof document === "undefined" || typeof document.querySelector !== "function") return null;
             if (typeof slot !== "string" || !slot.trim()) return null;
@@ -1150,9 +1211,42 @@
         },
         getPollutionConfig: () => {
             const gridMod = game.requireModule("POLLUTION_GRID");
+            const cfgMod = game.requireModule("POLLUTION_OVERLAY_CONFIG");
+            const renderCfg = /** @type {{ derivedStartCutoff?: number, derivedFullCutoff?: number, maxOpacity?: number } | undefined} */ (
+                cfgMod?.pollutionOverlayRenderConfig
+            );
             return {
                 cellSize: gridMod && typeof gridMod.POLLUTION_CELL_SIZE === "number" ? gridMod.POLLUTION_CELL_SIZE : 40,
+                startCutoff: typeof renderCfg?.derivedStartCutoff === "number" ? renderCfg.derivedStartCutoff : 0.2,
+                fullCutoff: typeof renderCfg?.derivedFullCutoff === "number" ? renderCfg.derivedFullCutoff : 0.4,
+                maxOpacity: typeof renderCfg?.maxOpacity === "number" ? renderCfg.maxOpacity : 0.7,
             };
+        },
+        getPollutionGrid: () => {
+            const grid = g.__trafficityGameState?.saveState?.pollutionGrid;
+            if (!grid || !grid.pollutionValues) return null;
+            const width = typeof grid.getGridWidth === "function" ? grid.getGridWidth() : 0;
+            const height = typeof grid.getGridHeight === "function" ? grid.getGridHeight() : 0;
+            return {
+                grid,
+                values: grid.pollutionValues,
+                width,
+                height,
+                cellSize: game.getPollutionConfig().cellSize,
+            };
+        },
+        isPaused: () => Boolean(
+            /** @type {{ pauseStateBuffer?: Int32Array } | undefined} */ (g.__trafficityGameState?.saveState)?.pauseStateBuffer?.[0] === 1,
+        ),
+        isModalOpen: () => Boolean(g.__trafficityGameState?.isModalDialogOpen),
+        isUiTarget: (target) => {
+            const el = /** @type {Element | null} */ (target);
+            if (!el || typeof el.closest !== "function") return false;
+            return Boolean(
+                el.closest(
+                    '.toolbar-container, #trafficity-mod-manager-root, [id^="tmod-overlay-"], .ui-wheel-scroll, button, input, textarea, select',
+                ),
+            );
         },
         setSelectionRadiusRing: (buildingType, options) => {
             if (!buildingType || !options || !(options.radius > 0)) return;
@@ -1502,6 +1596,24 @@
         hookRoadSnap: /** @type {TrafficityGameFacade["hookRoadSnap"]} */ (/** @type {unknown} */ (hookRoadSnapImpl)),
         hookRoundaboutPlacement: /** @type {TrafficityGameFacade["hookRoundaboutPlacement"]} */ (/** @type {unknown} */ (hookRoundaboutPlacementImpl)),
         hookRoadPlacement: /** @type {TrafficityGameFacade["hookRoadPlacement"]} */ (/** @type {unknown} */ (hookRoadPlacementImpl)),
+        hookUndo: /** @type {TrafficityGameFacade["hookUndo"]} */ (/** @type {unknown} */ (hookUndoImpl)),
+        hookModuleExport: (moduleKey, exportName, wrapperFactory) => {
+            if (!moduleKey || !exportName || typeof wrapperFactory !== "function") return () => {};
+            const cacheKey = `${moduleKey}:${exportName}`;
+            let hookFn = moduleExportHooks.get(cacheKey);
+            if (!hookFn) {
+                hookFn = createComposableExportHook(
+                    () => /** @type {Record<string, unknown> | null} */ (/** @type {unknown} */ (game.requireModule(moduleKey))),
+                    exportName,
+                );
+                moduleExportHooks.set(cacheKey, hookFn);
+            }
+            return hookFn(
+                /** @type {(orig: (...args: unknown[]) => unknown) => (...args: unknown[]) => unknown} */ (
+                    /** @type {unknown} */ (wrapperFactory)
+                ),
+            );
+        },
         getGameRelease: () => catalog.gameRelease || null,
     };
 
@@ -1516,6 +1628,8 @@
     let lastWorldRevision = null;
     /** @type {number | null} */
     let lastUndoLen = null;
+    /** @type {TrafficitySaveState | null} */
+    let lastSaveState = null;
     /** @type {number | null} */
     let eventRafId = null;
 
@@ -1536,7 +1650,7 @@
     };
 
     const hasWatchedStateListeners = () =>
-        ["cursorModeChange", "viewChange", "worldChange", "roadPlaced"].some((k) => {
+        ["cursorModeChange", "viewChange", "worldChange", "worldLoad", "roadPlaced"].some((k) => {
             const set = gameListeners.get(k);
             return Boolean(set && set.size > 0);
         });
@@ -1547,6 +1661,13 @@
 
         const gs = g.__trafficityGameState;
         if (gs) {
+            const ss = gs.saveState || null;
+            if (ss && ss !== lastSaveState) {
+                lastSaveState = ss;
+                emitGameEvent("worldLoad", ss);
+            } else if (!ss) {
+                lastSaveState = null;
+            }
             const mode = gs.cursorMode ? gs.cursorMode.mode : null;
             if (lastCursorMode !== null && mode !== lastCursorMode) {
                 emitGameEvent("cursorModeChange", mode, lastCursorMode);
@@ -1602,8 +1723,17 @@
         if (event === "ready") {
             ensureReady();
             if (readyEmitted) queueMicrotask(() => set.has(handler) && handler());
-        } else if (eventRafId === null && typeof requestAnimationFrame === "function") {
-            eventRafId = requestAnimationFrame(pollGameEvents);
+        } else {
+            if (event === "worldLoad") {
+                const currentSave = g.__trafficityGameState?.saveState || null;
+                if (currentSave) {
+                    lastSaveState = currentSave;
+                    queueMicrotask(() => set.has(handler) && handler(currentSave));
+                }
+            }
+            if (eventRafId === null && typeof requestAnimationFrame === "function") {
+                eventRafId = requestAnimationFrame(pollGameEvents);
+            }
         }
         return () => {
             set.delete(handler);
@@ -2005,7 +2135,12 @@
             overrideExport(gfxMod, "createBuildingGraphicsParts", (/** @type {TrafficityGameState} */ st, /** @type {TrafficityBuildingRecord} */ rec, /** @type {Record<string, unknown> | undefined} */ opts) => {
                 const parts = oCreate(st, rec, opts);
                 const b = customBuildings.get(rec.type);
-                b?._hooks.onRenderWorld?.(parts, rec, st, pixi, b);
+                const isPreview = Boolean(
+                    st.cursorMode?.mode === "building placement" &&
+                    st.cursorMode?.buildingDefinitionName === rec.type &&
+                    !st.saveState?.buildings?.[rec.id],
+                );
+                b?._hooks.onRenderWorld?.(parts, rec, st, pixi, b, { isPreview, isUpdate: false });
                 return parts;
             });
             overrideExport(gfxMod, "updateBuildingGraphics", (/** @type {TrafficityGameState} */ st, /** @type {TrafficityBuildingRecord} */ rec, /** @type {Record<string, unknown> | undefined} */ opts) => {
@@ -2020,7 +2155,12 @@
                         groundSidewalk: st.buildingGraphics?.groundSidewalk?.get(rec.id),
                         shadow: st.buildingGraphics?.shadow?.get(rec.id),
                     });
-                    b._hooks.onRenderWorld(parts, rec, st, pixi, b);
+                    const isPreview = Boolean(
+                        st.cursorMode?.mode === "building placement" &&
+                        st.cursorMode?.buildingDefinitionName === rec.type &&
+                        !st.saveState?.buildings?.[rec.id],
+                    );
+                    b._hooks.onRenderWorld(parts, rec, st, pixi, b, { isPreview, isUpdate: true });
                 }
             });
         }
@@ -2143,9 +2283,14 @@
             if (name) services.set(name, serviceApi);
         },
         use: /** @type {TrafficityModsApi["use"]} */ ((/** @type {string} */ name) => services.get(name) || null),
-        bindKey: (combo, handler) => {
+        bindKey: (combo, handler, options) => {
             if (typeof handler !== "function") return () => {};
-            const entry = { combo, spec: parseCombo(combo), handler };
+            const entry = {
+                combo,
+                spec: parseCombo(combo),
+                handler,
+                ignoreModals: Boolean(options && options.ignoreModals),
+            };
             keyBindings.push(entry);
             return () => {
                 const idx = keyBindings.indexOf(entry);
@@ -2155,15 +2300,24 @@
         sendSyntheticKey: (code, key, keyCode, modifiers) => {
             dispatchSyntheticKey(code, key ? { key, keyCode: keyCode || 0 } : null, modifiers);
         },
-        onMouse: /** @type {TrafficityModsApi["onMouse"]} */ ((/** @type {string} */ type, /** @type {(event: Event) => void} */ handler, /** @type {boolean | AddEventListenerOptions} */ options = {}) => {
+        onMouse: /** @type {TrafficityModsApi["onMouse"]} */ ((/** @type {string} */ type, /** @type {(event: Event) => void} */ handler, /** @type {boolean | TrafficityMouseOptions} */ options = {}) => {
             if (typeof handler !== "function") return () => {};
+            const ignoreModals = Boolean(typeof options === "object" && options && options.ignoreModals);
+            const ignoreUi = Boolean(typeof options === "object" && options && options.ignoreUi);
             /** @type {EventListener} */
             const wrapped = (event) => {
                 if (event && /** @type {Event & Record<string, unknown>} */ (/** @type {unknown} */ (event))[SYNTHETIC_FLAG]) return;
+                if (ignoreModals && game.isModalOpen()) return;
+                if (ignoreUi && game.isUiTarget(event?.target || null)) return;
                 handler(event);
             };
-            const listenerOpts =
-                typeof options === "boolean" ? true : { ...options, capture: true };
+            let listenerOpts;
+            if (typeof options === "boolean") {
+                listenerOpts = true;
+            } else {
+                const { ignoreModals: _im, ignoreUi: _iu, ...domOpts } = options || {};
+                listenerOpts = { ...domOpts, capture: true };
+            }
             const entry = { type, wrapped, listenerOpts };
             mouseBindings.push(entry);
             window.addEventListener(type, wrapped, listenerOpts);
@@ -2208,7 +2362,13 @@
                     if (targetSlot === "pill-dock") {
                         host.setAttribute("data-tmod-dock", "pill");
                     }
-                    host.style.pointerEvents = targetSlot === "map" ? "none" : "auto";
+                    if (targetSlot === "map") {
+                        host.style.position = "absolute";
+                        host.style.inset = "0";
+                        host.style.pointerEvents = "none";
+                    } else {
+                        host.style.pointerEvents = "auto";
+                    }
                     slottedOverlays.set(id, { host, slot: targetSlot });
                     const container = game.getUiContainer(targetSlot);
                     if (container) {
@@ -2522,6 +2682,8 @@
             .tmod-slider:before { content: ""; position: absolute; height: 16px; width: 16px; left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: 0.15s; }
             .tmod-switch input:checked + .tmod-slider { background: #3b82f6; }
             .tmod-switch input:checked + .tmod-slider:before { transform: translateX(16px); }
+            .tmod-slot-badge { position: absolute; top: 3px; left: 4px; pointer-events: none; z-index: 2; font-size: 10px; font-weight: 700; line-height: 1; padding: 1px 4px; border-radius: 4px; background: rgba(18, 22, 30, 0.78); color: #f8fafc; }
+            .tmod-hint-badge { position: absolute; bottom: 2px; right: 3px; pointer-events: none; z-index: 2; font-size: 9px; font-weight: 600; line-height: 1; padding: 1px 3px; border-radius: 3px; background: rgba(18, 22, 30, 0.72); color: #e2e8f0; }
         `;
         document.head.appendChild(style);
 

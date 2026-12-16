@@ -1363,3 +1363,210 @@ test("loader displays passive modloader update notice when /api/update-status re
         delete globalThis.XMLHttpRequest;
     }
 });
+
+test("loader P1 facades: isPaused, isModalOpen, isUiTarget, bindKey/onMouse guards, hookUndo/hookModuleExport, getPollutionGrid, worldLoad, slot=map", async () => {
+    const winListeners = new Map();
+    let rafCallback = null;
+    const makeEl = (id = "") => {
+        const el = {
+            id,
+            style: {},
+            innerHTML: "",
+            children: [],
+            parentElement: null,
+            attrs: new Map(),
+            setAttribute(k, v) { this.attrs.set(k, v); },
+            getAttribute(k) { return this.attrs.get(k) ?? null; },
+            addEventListener() {},
+            appendChild(child) { child.parentElement = el; el.children.push(child); return child; },
+            replaceChildren(child) { el.children = [child]; },
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            closest: (sel) => (id === "ui-btn" && sel.includes("button") ? el : null),
+        };
+        return el;
+    };
+    const pixiHost = makeEl("pixi");
+    const bodyEl = makeEl("body");
+
+    globalThis.requestAnimationFrame = (cb) => { rafCallback = cb; return 99; };
+    globalThis.cancelAnimationFrame = () => {};
+    globalThis.window = {
+        addEventListener(type, fn) {
+            const list = winListeners.get(type) || [];
+            list.push(fn);
+            winListeners.set(type, list);
+        },
+        removeEventListener(type, fn) {
+            const list = winListeners.get(type) || [];
+            const idx = list.indexOf(fn);
+            if (idx !== -1) list.splice(idx, 1);
+        },
+    };
+    globalThis.document = {
+        head: makeEl("head"),
+        body: bodyEl,
+        getElementById: (id) => (id === "pixi" ? pixiHost : null),
+        querySelector: (sel) => (sel === "#pixi" ? pixiHost : null),
+        querySelectorAll: () => [],
+        createElement: () => makeEl(),
+    };
+    globalThis.XMLHttpRequest = class {
+        open() {}
+        send() {
+            this.status = 200;
+            this.responseText = JSON.stringify({ mods: [], modsDir: "/tmp/mods" });
+        }
+    };
+
+    const customMod = {};
+    let origCustomCalls = 0;
+    Object.defineProperty(customMod, "doWork", {
+        configurable: true,
+        enumerable: true,
+        get: () => (v) => { origCustomCalls += 1; return v + 1; },
+    });
+    const undoMod = {};
+    Object.defineProperty(undoMod, "undoLastAction", {
+        configurable: true,
+        enumerable: true,
+        get: () => () => "undone",
+    });
+
+    globalThis.__trafficityRouterRequire = (id) => {
+        if (id === "cghJ1") return customMod;
+        if (id === "d9GJQ") return { POLLUTION_CELL_SIZE: 80 };
+        if (id === "7VBKL") return { pollutionOverlayRenderConfig: { derivedStartCutoff: 0.2, derivedFullCutoff: 0.4, maxOpacity: 0.7 } };
+        return null;
+    };
+    globalThis.__trafficityUndoModule = undoMod;
+
+    const saveA = {
+        pauseStateBuffer: new Int32Array([1]),
+        pollutionGrid: {
+            pollutionValues: new Float32Array([0.1, 0.3, 0.5, 0.7]),
+            getGridWidth: () => 2,
+            getGridHeight: () => 2,
+        },
+    };
+    const saveB = { pauseStateBuffer: new Int32Array([0]) };
+    globalThis.__trafficityGameState = {
+        isModalDialogOpen: true,
+        saveState: saveA,
+    };
+
+    try {
+        await import(`../runtime/loader.js?p1-facades=${Date.now()}`);
+        const mods = globalThis.window.TrafficityMods;
+        const { game } = mods;
+
+        // 1. State predicates
+        assert.equal(game.isPaused(), true);
+        assert.equal(game.isModalOpen(), true);
+        assert.equal(game.isUiTarget(makeEl("ui-btn")), true);
+        assert.equal(game.isUiTarget(makeEl("canvas")), false);
+
+        // 2. bindKey({ ignoreModals: true }) skips while modal open
+        let keyHits = 0;
+        const unbindKey = mods.bindKey("q", () => { keyHits += 1; }, { ignoreModals: true });
+        const keydownHandler = winListeners.get("keydown")[0];
+        let prevented = false;
+        keydownHandler({
+            type: "keydown",
+            key: "q",
+            code: "KeyQ",
+            ctrlKey: false,
+            shiftKey: false,
+            altKey: false,
+            metaKey: false,
+            target: makeEl("canvas"),
+            preventDefault: () => { prevented = true; },
+            stopImmediatePropagation: () => {},
+        });
+        assert.equal(keyHits, 0);
+        assert.equal(prevented, false);
+
+        globalThis.__trafficityGameState.isModalDialogOpen = false;
+        keydownHandler({
+            type: "keydown",
+            key: "q",
+            code: "KeyQ",
+            ctrlKey: false,
+            shiftKey: false,
+            altKey: false,
+            metaKey: false,
+            target: makeEl("canvas"),
+            preventDefault: () => { prevented = true; },
+            stopImmediatePropagation: () => {},
+        });
+        assert.equal(keyHits, 1);
+        assert.equal(prevented, true);
+        unbindKey();
+
+        // 3. onMouse({ ignoreModals, ignoreUi })
+        let mouseHits = 0;
+        const unbindMouse = mods.onMouse("mousedown", () => { mouseHits += 1; }, { ignoreModals: true, ignoreUi: true });
+        const mousedownHandler = winListeners.get("mousedown")[0];
+        mousedownHandler({ target: makeEl("ui-btn") });
+        assert.equal(mouseHits, 0);
+        mousedownHandler({ target: makeEl("canvas") });
+        assert.equal(mouseHits, 1);
+        unbindMouse();
+
+        // 4. hookModuleExport & hookUndo composable wrapping + unsubscribe
+        const unhookExport = game.hookModuleExport("CAMERA", "doWork", (orig) => (v) => orig(v) * 10);
+        assert.equal(customMod.doWork(2), 30);
+        assert.equal(origCustomCalls, 1);
+        unhookExport();
+        assert.equal(customMod.doWork(2), 3);
+
+        const undoLog = [];
+        const unhookUndo = game.hookUndo((orig) => (...args) => {
+            undoLog.push("before");
+            return orig(...args);
+        });
+        assert.equal(undoMod.undoLastAction(), "undone");
+        assert.deepEqual(undoLog, ["before"]);
+        unhookUndo();
+
+        // 5. getPollutionConfig & getPollutionGrid
+        assert.deepEqual(game.getPollutionConfig(), { cellSize: 80, startCutoff: 0.2, fullCutoff: 0.4, maxOpacity: 0.7 });
+        const snap = game.getPollutionGrid();
+        assert.ok(snap);
+        assert.equal(snap.width, 2);
+        assert.equal(snap.height, 2);
+        assert.equal(snap.cellSize, 80);
+        assert.equal(snap.values.length, 4);
+
+        // 6. worldLoad fires immediately for current saveState and again on save switch
+        const loadedSaves = [];
+        const offWorldLoad = game.on("worldLoad", (ss) => loadedSaves.push(ss));
+        await new Promise((r) => setTimeout(r, 0));
+        assert.equal(loadedSaves.length, 1);
+        assert.equal(loadedSaves[0], saveA);
+
+        globalThis.__trafficityGameState.saveState = saveB;
+        rafCallback();
+        assert.equal(loadedSaves.length, 2);
+        assert.equal(loadedSaves[1], saveB);
+        assert.equal(game.isPaused(), false);
+        offWorldLoad();
+
+        // 7. addOverlay({ slot: "map" }) mounts full-bleed pointer-events: none inside #pixi
+        const mapHost = mods.addOverlay("map-grid", "<canvas></canvas>", { slot: "map" });
+        assert.ok(mapHost);
+        assert.equal(mapHost.parentElement, pixiHost);
+        assert.equal(mapHost.style.position, "absolute");
+        assert.equal(mapHost.style.inset, "0");
+        assert.equal(mapHost.style.pointerEvents, "none");
+    } finally {
+        delete globalThis.requestAnimationFrame;
+        delete globalThis.cancelAnimationFrame;
+        delete globalThis.window;
+        delete globalThis.document;
+        delete globalThis.XMLHttpRequest;
+        delete globalThis.__trafficityRouterRequire;
+        delete globalThis.__trafficityUndoModule;
+        delete globalThis.__trafficityGameState;
+    }
+});

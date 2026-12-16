@@ -70,8 +70,9 @@ export const computeUnreachablePenalty = (saveState, getSatisfaction, cfg) => {
   for (const b of Object.values(saveState.buildings)) {
     if (!b || typeof b.id !== "number") continue;
     const sat = getSatisfaction(b.id);
-    if (!sat || !Array.isArray(sat.factors)) continue;
-    const active = sat.factors.filter((f) => f && f.active);
+    if (!sat || !sat.factors || typeof sat.factors !== "object") continue;
+    const factorList = Array.isArray(sat.factors) ? sat.factors : Object.values(sat.factors);
+    const active = factorList.filter((f) => f && typeof f.current === "number" && f.current >= 0);
     if (active.length === 0) continue;
     const hasUnreachableFactor = active.some((f) => typeof f.target === "number" && f.target <= 0.05);
     if (hasUnreachableFactor && sat.overall !== null && sat.overall <= 0.25) {
@@ -123,6 +124,12 @@ export default function setupTripTaxes(mods, game) {
   };
 
   game.on("ready", renderHud);
+  game.on("worldLoad", () => {
+    tripsTaxed = 0;
+    penaltyCount = 0;
+    netEarned = 0;
+    renderHud();
+  });
 
   game.onJourneyComplete((event) => {
     const delta = computeTripPayout(event, cfg);
@@ -139,7 +146,10 @@ export default function setupTripTaxes(mods, game) {
       setInterval(() => {
         const gs = typeof game.getGameState === "function" ? game.getGameState() : null;
         const ss = gs?.saveState;
-        if (!ss || /** @type {{ pauseStateBuffer?: Int32Array }} */ (ss).pauseStateBuffer?.[0] === 1) return;
+        const paused = typeof game.isPaused === "function"
+          ? game.isPaused()
+          : Boolean(/** @type {{ pauseStateBuffer?: Int32Array } | undefined} */ (ss)?.pauseStateBuffer?.[0] === 1);
+        if (!ss || paused) return;
         const { unreachableCount, penalty } = computeUnreachablePenalty(ss, game.getBuildingSatisfaction, cfg);
         if (penalty > 0 && applyMoneyDelta(-penalty)) {
           penaltyCount += unreachableCount;

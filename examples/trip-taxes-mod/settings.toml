@@ -68,7 +68,7 @@ type = "number"
 min = 0
 max = 500
 label = "Unreachable Building Penalty ($)"
-description = "Money lost per unreachable building (0% target satisfaction) every check interval."
+description = "Money lost per unreachable building (<= 5% target satisfaction, <= 25% overall) every check interval."
 
 [unreachable_interval_sec]
 value = 15

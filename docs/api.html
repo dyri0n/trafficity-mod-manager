@@ -393,7 +393,7 @@ mods.use("redo")?.redo();</code></pre>
       </div>
 
       <div class="method-card">
-        <div class="method-sig">TrafficityMods.bindKey(combo, handler)</div>
+        <div class="method-sig">TrafficityMods.bindKey(combo, handler, options?)</div>
         <p>
           Registers a capture-phase <code>keydown</code> binding on <code>window</code>, automatically skipping
           <code>&lt;input&gt;</code>, <code>&lt;textarea&gt;</code>, <code>&lt;select&gt;</code>, and
@@ -402,6 +402,7 @@ mods.use("redo")?.redo();</code></pre>
         <ul>
           <li><code>combo</code>: Key string with optional modifiers (e.g. <code>"q"</code>, <code>"1"</code>, <code>"Alt+1"</code>, <code>"Ctrl+y"</code>, <code>"Shift+Delete"</code>, <code>"BracketLeft"</code>).</li>
           <li><code>handler(event)</code>: If the handler returns <code>false</code>, the event is allowed to propagate to Trafficity natively. Any other return value calls <code>preventDefault()</code> and <code>stopImmediatePropagation()</code>.</li>
+          <li><code>options</code>: Optional <code>{ ignoreModals?: boolean }</code> &mdash; skips the handler and lets the key pass through when <code>game.isModalOpen()</code> is true.</li>
         </ul>
       </div>
 
@@ -411,7 +412,9 @@ mods.use("redo")?.redo();</code></pre>
           Registers a capture-phase mouse or wheel listener on <code>window</code> (<code>"mousedown"</code>,
           <code>"mousemove"</code>, <code>"mouseup"</code>, <code>"click"</code>, <code>"contextmenu"</code>,
           <code>"wheel"</code>). Events marked with the internal synthetic flag are automatically ignored to prevent recursion.
-          Pass <code>{ passive: false }</code> when calling <code>preventDefault()</code> inside a <code>"wheel"</code> handler.
+          Pass <code>{ passive: false }</code> when calling <code>preventDefault()</code> inside a <code>"wheel"</code> handler,
+          and optional <code>{ ignoreModals?: boolean, ignoreUi?: boolean }</code> to skip events while a modal is open or when
+          <code>game.isUiTarget(event.target)</code> is true.
         </p>
       </div>
 
@@ -564,7 +567,7 @@ mods.use("redo")?.redo();</code></pre>
           <tr>
             <td><code>game.on(event, handler)</code></td>
             <td><code>() =&gt; void</code></td>
-            <td>Subscribes to high-level lifecycle events: <code>"ready"</code>, <code>"cursorModeChange"</code>, <code>"worldChange"</code>, and <code>"roadPlaced"</code>. Returns an unsubscribe function.</td>
+            <td>Subscribes to high-level lifecycle events: <code>"ready"</code>, <code>"worldLoad"</code>, <code>"cursorModeChange"</code>, <code>"viewChange"</code>, <code>"worldChange"</code>, and <code>"roadPlaced"</code>. <code>"worldLoad"</code> fires whenever a city <code>saveState</code> is loaded or switched (including via microtask if already loaded). Returns an unsubscribe function.</td>
           </tr>
           <tr>
             <td><code>game.configureSnapSearch(opts)</code></td>
@@ -698,6 +701,11 @@ mods.use("redo")?.redo();</code></pre>
             <td>Maps semantic HUD/UI container slots (<code>"top-right"</code>, <code>"top-left"</code>, <code>"top-center"</code>, <code>"toolbar"</code>, <code>"pill-dock"</code>, <code>"map"</code>) to Trafficity's native DOM containers and resolves the live element (or accepts a custom CSS selector). Prefer <code>modApi.addOverlay(id, content, { slot })</code> for automatic remounting and pointer isolation.</td>
           </tr>
           <tr>
+            <td><code>game.CSS_VARS</code> / <code>game.UI_CLASSES</code> / <code>game.getThemeTokens()</code></td>
+            <td><code>Record</code> / <code>Record</code> / <code>Record&lt;string, string&gt;</code></td>
+            <td>Maps Trafficity's native CSS custom properties (<code>--ui-frost-bg-strong</code>, <code>--selected-fill</code>, <code>--selected-outline</code>, <code>--world-loading-bg</code>, etc.), reusable UI shell/button class names, and live computed theme values for the active Light/Dark mode.</td>
+          </tr>
+          <tr>
             <td><code>game.getTrafficLightStatus(id)</code> / <code>game.setTrafficLightPhase(id, phaseId, opts?)</code> / <code>game.getEditingIntersection()</code></td>
             <td><code>Status | null</code> / <code>boolean</code> / <code>Intersection | null</code></td>
             <td>Reads live signal state (<code>currentPhaseId</code>, <code>nextPhaseId</code>, <code>timeRemainingSeconds</code>, <code>areAmberLightsShowing</code>, <code>laneStates</code>), switches an intersection's active phase (or triggers amber lead-in) and updates its map circles, and returns the intersection currently open in the editor.</td>
@@ -733,9 +741,24 @@ mods.use("redo")?.redo();</code></pre>
             <td>Wraps road snapping (<code>getNearestLaneCreationPoint</code>) with a composable multi-mod wrapper factory. Returns an unsubscribe function.</td>
           </tr>
           <tr>
+            <td><code>game.isPaused()</code> / <code>game.isModalOpen()</code> / <code>game.isUiTarget(target)</code></td>
+            <td><code>boolean</code></td>
+            <td>Checks whether simulation is paused (<code>pauseStateBuffer</code>), whether a modal dialog is open (<code>isModalDialogOpen</code>), or whether a DOM event target is inside game/mod UI chrome.</td>
+          </tr>
+          <tr>
+            <td><code>game.getPollutionConfig()</code> / <code>game.getPollutionGrid()</code></td>
+            <td><code>{ cellSize, startCutoff, fullCutoff, maxOpacity }</code> / <code>object | null</code></td>
+            <td>Reads pollution grid scale &amp; overlay render cutoffs (<code>0.2</code> / <code>0.4</code> / <code>0.7</code>), or returns the active city's live <code>{ grid, values, width, height, cellSize }</code> buffer snapshot.</td>
+          </tr>
+          <tr>
             <td><code>game.hookRoundaboutPlacement(factory)</code> / <code>game.hookRoadPlacement(factory)</code></td>
             <td><code>() =&gt; void</code></td>
             <td>Wraps roundabout or road placement evaluation with composable multi-mod wrapper factories. Returns an unsubscribe function.</td>
+          </tr>
+          <tr>
+            <td><code>game.hookUndo(factory)</code> / <code>game.hookModuleExport(moduleKey, exportName, factory)</code></td>
+            <td><code>() =&gt; void</code></td>
+            <td>Composable multi-mod wrappers for <code>undoLastAction</code> or any function export on a <code>game.MODULES</code> entry, handling Parcel getter-only exports, TDZ, and <code>"ready"</code> deferral automatically. Returns an unsubscribe function.</td>
           </tr>
           <tr>
             <td><code>game.requireModule(nameOrId)</code></td>

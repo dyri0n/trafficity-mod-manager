@@ -1,16 +1,21 @@
 /** @param {TrafficityGameFacade} game */
 const isModalOrMenuOpen = (game) => {
+    if (typeof game.isModalOpen === "function") return game.isModalOpen();
     const gs = typeof game.getGameState === "function" ? game.getGameState() : null;
     return Boolean(gs && gs.isModalDialogOpen);
 };
 
-/** @param {EventTarget | null} target */
-const isUiEventTarget = (target) => {
+/**
+ * @param {TrafficityGameFacade} game
+ * @param {EventTarget | null} target
+ */
+const isUiEventTarget = (game, target) => {
+    if (typeof game.isUiTarget === "function") return game.isUiTarget(target);
     const el = /** @type {Element | null} */ (target);
     if (!el || typeof el.closest !== "function") return false;
     return Boolean(
         el.closest(
-            '.toolbar-container, #trafficity-mod-manager-root, #tmod-measuring-grid-hud, [id^="tmod-overlay-"], .ui-wheel-scroll, button, input, textarea, select',
+            '.toolbar-container, #trafficity-mod-manager-root, [id^="tmod-overlay-"], .ui-wheel-scroll, button, input, textarea, select',
         ),
     );
 };
@@ -78,10 +83,14 @@ export default function setupToolbeltHotkeys(modApi, game) {
      * @param {(event: KeyboardEvent) => boolean | void} handler
      */
     const bindGameplayKey = (combo, handler) =>
-        modApi.bindKey(combo, (event) => {
-            if (isModalOrMenuOpen(game)) return false;
-            return handler(event);
-        });
+        modApi.bindKey(
+            combo,
+            (event) => {
+                if (isModalOrMenuOpen(game)) return false;
+                return handler(event);
+            },
+            { ignoreModals: true },
+        );
 
     // Plan 7 / Toolbelt: 1-9 and 0 select toolbelt slots 1-10
     for (let slotIndex = 0; slotIndex < 10; slotIndex++) {
@@ -196,7 +205,7 @@ export default function setupToolbeltHotkeys(modApi, game) {
                 return;
             }
 
-            if (isUiEventTarget(mouseEvent.target)) return;
+            if (isUiEventTarget(game, mouseEvent.target)) return;
 
             // Plan 5: Shift + Right-Click Hold -> Rectangle Delete shortcut
             if (mouseEvent.button === 2 && mouseEvent.shiftKey) {

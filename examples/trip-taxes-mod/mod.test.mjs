@@ -48,12 +48,35 @@ test("computeUnreachablePenalty penalizes buildings with unreachable active fact
     buildings: {
       1: { id: 1, type: "house" },
       2: { id: 2, type: "house" },
+      3: { id: 3, type: "house" },
     },
   };
-  const getSat = (id) =>
-    id === 1
-      ? { overall: 0.1, factors: [{ active: true, target: 0 }] }
-      : { overall: 0.8, factors: [{ active: true, target: 0.8 }] };
+  const getSat = (id) => {
+    if (id === 1) {
+      return {
+        overall: 0.1,
+        factors: {
+          commercial: { current: 0.1, target: 0, velocity: 0 },
+          airQuality: { current: -1, target: -1, velocity: 0 },
+        },
+      };
+    }
+    if (id === 2) {
+      return {
+        overall: 0.8,
+        factors: {
+          commercial: { current: 0.8, target: 0.8, velocity: 0 },
+        },
+      };
+    }
+    return {
+      overall: 0.1,
+      factors: {
+        // Inactive factor only (-1 sentinel) must not count as unreachable
+        industrial: { current: -1, target: 0, velocity: 0 },
+      },
+    };
+  };
 
   assert.deepEqual(
     computeUnreachablePenalty(saveState, getSat, { unreachable_penalty: 10 }),
@@ -64,6 +87,7 @@ test("computeUnreachablePenalty penalizes buildings with unreachable active fact
 test("setupTripTaxes credits satisfied trips, debits unsatisfied trips, and floors money at 0", () => {
   let completeHandler = null;
   let readyHandler = null;
+  let worldLoadHandler = null;
   let overlayHtml = "";
   let overlayOpts = null;
   let money = 8;
@@ -73,8 +97,13 @@ test("setupTripTaxes credits satisfied trips, debits unsatisfied trips, and floo
     addOverlay: (_id, html, opts) => { overlayHtml = String(html); overlayOpts = opts ?? null; },
   };
   const game = {
-    on: (ev, fn) => { if (ev === "ready") readyHandler = fn; return () => {}; },
+    on: (ev, fn) => {
+      if (ev === "ready") readyHandler = fn;
+      if (ev === "worldLoad") worldLoadHandler = fn;
+      return () => {};
+    },
     onJourneyComplete: (fn) => { completeHandler = fn; return () => {}; },
+    isPaused: () => false,
     getMoney: () => money,
     addMoney: (amt) => { money += amt; return money; },
   };
@@ -95,4 +124,8 @@ test("setupTripTaxes credits satisfied trips, debits unsatisfied trips, and floo
 
   completeHandler({ journeyCategory: "commercial", satisfaction: 0.0 });
   assert.equal(money, 0);
+
+  // Switching cities via worldLoad resets session counters
+  worldLoadHandler({});
+  assert.match(overlayHtml, /\+\$0 \(0 trips\)/);
 });

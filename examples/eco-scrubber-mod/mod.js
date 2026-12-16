@@ -320,6 +320,13 @@ export default function setupEcoScrubber(mods, game) {
         cyanAuraOverlay.canvas.width !== overlayW ||
         cyanAuraOverlay.canvas.height !== overlayH
       ) {
+        if (cyanAuraOverlay?.sprite && !cyanAuraOverlay.sprite.destroyed) {
+          const prevSprite = /** @type {TrafficityPixiContainer & { parent?: { removeChild?: (child: unknown) => void }, destroy?: () => void }} */ (
+            cyanAuraOverlay.sprite
+          );
+          prevSprite.parent?.removeChild?.(prevSprite);
+          prevSprite.destroy?.();
+        }
         cyanAuraOverlay = game.createGridOverlaySprite(overlayW, overlayH, pxSize);
         if (cyanAuraOverlay) {
           pollutionViz.addChild(cyanAuraOverlay.sprite);
@@ -363,10 +370,13 @@ export default function setupEcoScrubber(mods, game) {
             }
           }
 
+          const startCutoff = typeof game.getPollutionConfig === "function"
+            ? (game.getPollutionConfig().startCutoff ?? DERIVED_START_CUTOFF)
+            : DERIVED_START_CUTOFF;
           for (const [pIdx, cov] of pixelCoverage) {
             const val = sampleBilinearPollution(values, gw, gh, cov.wx / cellSize - 0.5, cov.wy / cellSize - 0.5);
-            if (val >= DERIVED_START_CUTOFF) continue; // Red overlay active; neutral transparent boundary at 0.20
-            const cleanFactor = clamp01((DERIVED_START_CUTOFF - val) / DERIVED_START_CUTOFF);
+            if (val >= startCutoff) continue; // Red overlay active; neutral transparent boundary at startCutoff
+            const cleanFactor = clamp01((startCutoff - val) / startCutoff);
             const strengthFactor = clamp01(cov.strength / (STRENGTH_BY_LEVEL.medium * 2));
             const alpha = Math.min(0.48, (0.14 + strengthFactor * 0.34) * cleanFactor * cov.edgeFade);
             if (!(alpha > 0.004)) continue;
@@ -444,15 +454,20 @@ export default function setupEcoScrubber(mods, game) {
       activeSaveState = gameState.saveState;
       if (typeof game.reapplyPollutionMitigation === "function") {
         game.reapplyPollutionMitigation();
+      } else {
+        syncPollutionMapOverlay(gameState.saveState);
       }
-      syncPollutionMapOverlay(gameState.saveState);
     },
-    onRenderWorld: (parts, building, gameState) => {
+    onRenderWorld: (parts, building, gameState, _pixi, _def, renderMeta) => {
       activeSaveState = gameState.saveState;
       if (!parts?.ground || parts.ground.destroyed) return;
-      const isPreview = gameState.cursorMode?.mode === "building placement" &&
-        gameState.cursorMode?.buildingDefinitionName === MOD_ID &&
-        !gameState.saveState?.buildings?.[building.id];
+      const isPreview = renderMeta
+        ? renderMeta.isPreview
+        : Boolean(
+          gameState.cursorMode?.mode === "building placement" &&
+          gameState.cursorMode?.buildingDefinitionName === MOD_ID &&
+          !gameState.saveState?.buildings?.[building.id],
+        );
       if (!isPreview) return;
 
       const ring = game.createDashedCircle(
@@ -491,6 +506,9 @@ export default function setupEcoScrubber(mods, game) {
     runScrub(st, ctx);
   });
   if (typeof game.on === "function") {
+    game.on("worldLoad", (ss) => {
+      if (ss) syncPollutionMapOverlay(ss);
+    });
     game.on("worldChange", () => {
       const gs = typeof game.getGameState === "function" ? game.getGameState() : null;
       if (gs?.saveState) syncPollutionMapOverlay(gs.saveState);

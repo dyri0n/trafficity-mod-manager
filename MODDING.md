@@ -111,8 +111,8 @@ export default function initializeMod(modApi, game) {
 ### Game Facade (`game`)
 
 - **`game.on(event, handler)`**
-  - *What it represents:* High-level game lifecycle and state-change event emitter (`"ready"`, `"cursorModeChange"`, `"worldChange"`, `"roadPlaced"`).
-  - *What it does:* Emits `"ready"` once `gameState` / `undoModule` are initialized (or via microtask if already ready), and lazily watches cursor mode, `worldRevision`, and undo entries only while listeners are subscribed. Returns an unsubscribe function `() => void`.
+  - *What it represents:* High-level game lifecycle and state-change event emitter (`"ready"`, `"worldLoad"`, `"cursorModeChange"`, `"viewChange"`, `"worldChange"`, `"roadPlaced"`).
+  - *What it does:* Emits `"ready"` once `gameState` / `undoModule` are initialized (or via microtask if already ready), emits `"worldLoad"` whenever a city `saveState` is loaded or switched, and lazily watches cursor mode, view mode, `worldRevision`, and undo entries only while listeners are subscribed. Returns an unsubscribe function `() => void`.
   - *How to use it:*
     ```js
     const stopWatching = game.on("cursorModeChange", (mode, previousMode) => {
@@ -124,8 +124,8 @@ export default function initializeMod(modApi, game) {
   - *What they represent:* A stable wrapper over Trafficity's DOM toolbar, camera/world projection, audio, and internal Parcel modules.
   - *What they do:*
     - **Toolbar & actions:** `pressButton`, `isButtonSelected`, `getToolbeltSlots`, `selectToolbeltSlot`, `cycleToolbeltSlot`, `watchToolbelt`, `addSlotBadge`, `addButtonHint`, `setSpeed`, `undo`, `cancel`, `playSfx`.
-    - **State, building & environment helpers:** `getGameState`, `isDarkMode`, `onThemeChange`, `getCursorMode`, `getCursorState`, `isIdle`, `getCameraState`, `worldToScreen`, `screenToWorld`, `getConstants`, `getZoomAwareStrokeWidth`, `createGraphics`, `createDashedCircle`, `getBuildingDefinition`, `getBuildingSatisfaction`, `getPollutionConfig`, `refreshPollutionOverlay`, `setSelectionRadiusRing`, `addBuildingTooltipLine`, `addBuildingViewPanelSection`, `onPollutionDiffusion`, `getMoney`, `addMoney`, `getAllJourneys`, `getJourneyCarType`, `onJourneyComplete`, `getGameRelease`.
-    - **Synthetic input & advanced internals:** `sendSyntheticMouse`, `sendSyntheticWheel`, `getUndoApi`, `getSnapApi`, `configureSnapSearch`, `hookRoadSnap`, `hookRoundaboutPlacement`, `hookRoadPlacement`, `MODULES`, `requireModule`, `requireRouterModule`.
+    - **State, building & environment helpers:** `getGameState`, `isPaused`, `isModalOpen`, `isUiTarget`, `isDarkMode`, `onThemeChange`, `getCursorMode`, `getCursorState`, `isIdle`, `getCameraState`, `worldToScreen`, `screenToWorld`, `getConstants`, `getZoomAwareStrokeWidth`, `createGraphics`, `createDashedCircle`, `getBuildingDefinition`, `getBuildingSatisfaction`, `getPollutionConfig`, `getPollutionGrid`, `refreshPollutionOverlay`, `setSelectionRadiusRing`, `addBuildingTooltipLine`, `addBuildingViewPanelSection`, `onPollutionDiffusion`, `getMoney`, `addMoney`, `getAllJourneys`, `getJourneyCarType`, `onJourneyComplete`, `getGameRelease`.
+    - **Synthetic input & advanced internals:** `sendSyntheticMouse`, `sendSyntheticWheel`, `getUndoApi`, `getSnapApi`, `configureSnapSearch`, `hookRoadSnap`, `hookRoundaboutPlacement`, `hookRoadPlacement`, `hookUndo`, `hookModuleExport`, `MODULES`, `requireModule`, `requireRouterModule`.
   - *Typed module lookup (`game.requireModule`):* Prefer the high-level `game.*` helpers above for common tasks. When you do need raw module exports, `game.requireModule("CAMERA")` is fully typed in `types/trafficity-mods.d.ts` (`TrafficityModuleMap`). See [`docs/api.html`](docs/api.html#modules) and [`docs/internals/README.md`](docs/internals/README.md).
 
 - **`modApi.buildings`** (`CustomBuilding`, `register`, `get`, `list`)

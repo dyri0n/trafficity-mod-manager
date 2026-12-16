@@ -127,60 +127,33 @@ export default function setupDevBridge(mods, game) {
     const allowEval = cfg.allow_eval !== false;
     const pollIntervalMs = Math.max(50, Math.min(2000, Number(cfg.poll_interval_ms) || DEFAULTS.poll_interval_ms));
 
-    /** @type {Array<{ ts: number, level: string, text: string }>} */
-    const queue = [];
-    let flushing = false;
     let polling = false;
 
-    const flushLogs = async () => {
-        if (flushing || queue.length === 0 || typeof fetch !== "function") return;
-        flushing = true;
-        const batch = queue.splice(0, queue.length);
+    /**
+     * Announces bridge readiness to the local mod server.
+     * Note: `runtime/loader.js` already captures console/window errors passively (`passive: true`);
+     * omitting `passive: true` here tells `src/mod-api.cjs` to write `dev-bridge.json` for CLI/MCP tools.
+     */
+    const announceBridge = async () => {
+        if (typeof fetch !== "function") return;
         try {
             await fetch("/api/dev/console/push", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ entries: batch }),
+                body: JSON.stringify({
+                    entries: [
+                        {
+                            ts: Date.now(),
+                            level: "info",
+                            text: formatConsoleArgs(["[dev-bridge] Active", { captureConsole, allowEval, pollIntervalMs }]),
+                        },
+                    ],
+                }),
             });
         } catch {
-            // Drop on disconnect so we don't loop or leak memory
-        } finally {
-            flushing = false;
+            // Ignore transient startup disconnects
         }
     };
-
-    /**
-     * @param {string} level
-     * @param {unknown[]} args
-     */
-    const enqueueLog = (level, args) => {
-        queue.push({ ts: Date.now(), level, text: formatConsoleArgs(args) });
-        if (queue.length > 250) queue.shift();
-        if (level === "error") {
-            void flushLogs();
-        }
-    };
-
-    if (captureConsole && typeof console !== "undefined" && !/** @type {{ __trafficityLogged?: boolean }} */ (console.log).__trafficityLogged) {
-        /** @type {Array<"log" | "info" | "warn" | "error">} */
-        const levels = ["log", "info", "warn", "error"];
-        for (const level of levels) {
-            const orig = console[level].bind(console);
-            console[level] = (/** @type {unknown[]} */ ...args) => {
-                orig(...args);
-                enqueueLog(level, args);
-            };
-        }
-
-        if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-            window.addEventListener("error", (ev) => {
-                enqueueLog("error", [`[Uncaught Error] ${ev.message || "Error"} (${ev.filename || ""}:${ev.lineno || 0})`]);
-            });
-            window.addEventListener("unhandledrejection", (ev) => {
-                enqueueLog("error", ["[Unhandled Rejection]", ev.reason]);
-            });
-        }
-    }
 
     const pollEval = async () => {
         if (!allowEval || polling || typeof fetch !== "function") return;
@@ -204,14 +177,19 @@ export default function setupDevBridge(mods, game) {
         }
     };
 
-    // Announce bridge presence immediately so dev-bridge.json is written even before any console output
-    enqueueLog("info", ["[dev-bridge] Active", { captureConsole, allowEval, pollIntervalMs }]);
-    void flushLogs();
+    void announceBridge();
 
     if (typeof setInterval === "function") {
-        setInterval(() => {
-            void flushLogs();
-            void pollEval();
-        }, pollIntervalMs);
+        const timer = /** @type {number | { unref?: () => void }} */ (
+            setInterval(() => {
+                void pollEval();
+            }, pollIntervalMs)
+        );
+        if (timer && typeof timer === "object" && typeof timer.unref === "function") {
+            timer.unref();
+        }
+        if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+            window.addEventListener("beforeunload", () => clearInterval(/** @type {number} */ (timer)));
+        }
     }
 }
