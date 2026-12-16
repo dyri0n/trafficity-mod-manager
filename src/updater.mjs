@@ -280,6 +280,8 @@ export const checkForUpdate = async (options = {}) => {
 };
 
 const UPDATABLE_ENTRIES = Object.freeze([
+    "trafficity-mod-manager",
+    "trafficity-mod-manager.exe",
     "bin",
     "src",
     "runtime",
