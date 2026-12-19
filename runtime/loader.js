@@ -28,7 +28,7 @@
     /** Fallback modloader version (overridden at runtime by `/api/mods` `modloaderVersion`). */
     let modloaderVersion = "1.4.7-beta";
     /** Latest Trafficity game build (`dist/error-reporting.json` `release`) verified against this loader (overridden at runtime by `/api/mods` `testedGameRelease`). */
-    const TESTED_GAME_RELEASE = "trafficity@1.0.0+e21286ff41";
+    const TESTED_GAME_RELEASE = "trafficity@1.0.0+07f3ce4a8f";
     /** @type {{ modsDir: string, mods: TrafficityCatalogMod[], gameRelease?: string | null, modloaderVersion?: string | null, testedGameRelease?: string | null }} */
     let catalog = { modsDir: "", mods: [] };
     /** @type {{ updateAvailable?: boolean, currentVersion?: string | null, latestVersion?: string | null } | null} */

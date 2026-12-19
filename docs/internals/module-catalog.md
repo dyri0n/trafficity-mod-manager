@@ -1,7 +1,7 @@
 # Trafficity Game Module Catalog
 
-> Auto-generated from `trafficity@1.0.0+e21286ff41` (`dist/Router.dda19bdb.js` + `dist/transit-city-game.4020dc5c.js`) via `npm run catalog-modules`.
-> Lists **800** non-vendor Trafficity game modules with their Parcel IDs and exported symbols so both humans and agents can locate any subsystem without reverse-engineering `app.asar` from scratch.
+> Auto-generated from `trafficity@1.0.0+07f3ce4a8f` (`dist/Router.2fbef894.js` + `dist/transit-city-game.c7b2407b.js`) via `npm run catalog-modules`.
+> Lists **801** non-vendor Trafficity game modules with their Parcel IDs and exported symbols so both humans and agents can locate any subsystem without reverse-engineering `app.asar` from scratch.
 
 ## Buildings, Extrusions & Garages (88)
 
@@ -115,7 +115,7 @@
 | `iGFnR` | Router | 4.2 KB | `CarRenderSnapshot`, `startCarStutterProbe`, `isCarStutterProbeActive`, `recordCarDisplayedPosition`, `onCarsDisplayedForTick`, `onCarTickComplete` |
 | `lv7Cl` | Router | 1.9 KB | `CELL_SIZE`, `LaneSectionCellTracker` |
 | `5KDRv` | Router | 1.1 KB | `clearAllowedLaneEndsViz`, `replaceAllowedLaneEndsViz` |
-| `6l6Hv` | Router | 33.9 KB | `clearDraftPreviewLayersAfterConfirm`, `confirmDraftRoadConstruction`, `confirmDraftConstruction`, `confirmDraftGridConstruction`, `ConstructionGraphicsError`, `setRoundaboutNetworkSync` |
+| `6l6Hv` | Router | 34.6 KB | `clearDraftPreviewLayersAfterConfirm`, `confirmDraftRoadConstruction`, `confirmDraftConstruction`, `confirmDraftGridConstruction`, `ConstructionGraphicsError`, `setRoundaboutNetworkSync` |
 | `ckIru` | Router | 0.6 KB | `clearRoundaboutDraftPreviewCache`, `getRoundaboutDraftPreviewCacheIfMouseUnchanged`, `getReusableRoundaboutDraftPreviewCache`, `setRoundaboutDraftPreviewCache` |
 | `jr3rt` | Router | 8.3 KB | `collectKeepClearMemberships`, `getPathPointKeepClearMatchVia`, `collectKeepClearPathMembershipMatchDebug`, `findVisualKeepClearExitCandidate`, `classifyKeepClearExitOptions`, `keepClearExitOptionsAreClear`, `resolveKeepClearExitPoseWithDebug`, `pathMayTouchKeepClearMemberships` *(+3 more)* |
 | `cudHh` | Router | 1.5 KB | `collectNearbyRoadNetworkForDebug` |
@@ -383,7 +383,7 @@
 | `pQySL` | Router | 0.3 KB | `createMountainCastShadowLodSystem`, `updateMountainCastShadowLodSystem` |
 | `cJ99F` | Router | 0.3 KB | `createTaggedTerrainShapeGraphics` |
 | `eesgK` | Router | 2.0 KB | `DEFAULT_MAP_SIZE`, `MIN_POINT_SPACING`, `MAX_POINT_SPACING`, `CHANNEL_COUNT_DIVISOR`, `MIN_EDGE_LENGTH`, `MAP_VORONOI_PADDING`, `generateGrid` |
-| `4j4D5` | Router | 108.1 KB | `elevatedShadow` |
+| `4j4D5` | Router | 108.4 KB | `elevatedShadow` |
 | `2w5wg` | Router | 0.5 KB | `ElevationBadge` |
 | `fEHeB` | Router | 6.0 KB | `fillPerfStressMap`, `createPerfStressSaveState` |
 | `7rgTH` | Router | 11.1 KB | `FIX_ISOLATED_LAND_ADOPT_NEIGHBOR_CELL_TYPES`, `participatesInFixIsolatedCells`, `canReceiveOverlayTerrain`, `canHaveMountainsOnTop`, `computeMapComponents`, `getAllComponents`, `getComponentDepth`, `getComponentOutline` *(+1 more)* |
@@ -429,7 +429,7 @@
 | `a1sFD` | Router | 0.3 KB | `useAppSettings` |
 | `vnJ6K` | Router | 9.0 KB | `VOLUME_LEVEL_MAX`, `WASD_PAN_SPEEDS`, `WASD_PAN_SPEED_MULTIPLIERS`, `isStaticHost`, `savePreviewUrl`, `writeSaveRecord`, `writeSavePreview`, `readSaveRecord` *(+6 more)* |
 
-## UI, Menus, Theme & Input (35)
+## UI, Menus, Theme & Input (36)
 
 | Parcel ID | Bundle | Size | Exported Symbols |
 | :--- | :--- | ---: | :--- |
@@ -439,6 +439,7 @@
 | `jjbCG` | Router | 1.6 KB | `buildArcToSvg` |
 | `faLmb` | Router | 4.0 KB | `captureCurrentThemeGamePreviewPngBlob` |
 | `5lkDk` | Router | 3.8 KB | `CreditsPage` |
+| `15KFz` | Router | 0.8 KB | `ExitGameDialog`, `GraphicsLostDialog` |
 | `iK8wH` | Router | 0.2 KB | `extractSvgUrlId` |
 | `8Eurq` | Router | 0.5 KB | `GameButton` |
 | `cnx0j` | Router | 0.7 KB | `GameDialog` |
@@ -449,7 +450,7 @@
 | `h1BFZ` | Router | 14.8 KB | `isVideoRecordingActive`, `attachVideoRecorderHost`, `detachVideoRecorderHost`, `toggleVideoRecorderPanel`, `_`, `-`, `_` |
 | `8ULsK` | Router | 3.1 KB | `KeyBindingsPanel` |
 | `aCVng` | Router | 0.6 KB | `LoadGamePage` |
-| `4aR6e` | Boot | 202.3 KB | `LOCALISATION_KEYS`, `LOCALISATION_STRINGS` |
+| `4aR6e` | Boot | 202.4 KB | `LOCALISATION_KEYS`, `LOCALISATION_STRINGS` |
 | `d9Mr8` | Boot | 1.9 KB | `LOCALISATION_LANGUAGE_NATIVE_NAMES`, `getIntlLocale`, `isLocalisationLanguage`, `detectDefaultLocalisationLanguage`, `applyLocalisationLanguage`, `cycleLocalisationLanguage`, `-` |
 | `gCciw` | Router | 4.5 KB | `MainMenu` |
 | `25Z9o` | Router | 5.2 KB | `MENU_BG_BLUR_PX`, `createBlurredImageUrl`, `usePreviewImageFadeIn`, `useMenuImage`, `MenuBackground`, `image/png` |

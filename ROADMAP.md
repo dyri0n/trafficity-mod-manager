@@ -1,6 +1,6 @@
 # Trafficity Mod Manager — Module Map & API Roadmap
 
-> **Target Game Build:** `trafficity@1.0.0+e21286ff41` (`dist/Router.dda19bdb.js` — 931 total Parcel modules: ~365 Trafficity domain modules, 42 importmap asset modules, and ~524 vendor/PixiJS/React/Chart.js/Sentry modules; plus `dist/transit-city-game.4020dc5c.js` and 3 isolated Web Workers). See [`docs/internals/module-catalog.md`](docs/internals/module-catalog.md).
+> **Target Game Build:** `trafficity@1.0.0+07f3ce4a8f` (`dist/Router.2fbef894.js` — 932 total Parcel modules: ~366 Trafficity domain modules, 42 importmap asset modules, and ~524 vendor/PixiJS/React/Chart.js/Sentry modules; plus `dist/transit-city-game.c7b2407b.js` and 3 isolated Web Workers). See [`docs/internals/module-catalog.md`](docs/internals/module-catalog.md).
 
 This document maps **every functional subsystem in Trafficity**, tracks **how much is currently exposed by `TrafficityMods`** (`runtime/loader.js`, `src/patch.mjs`, `src/mod-api.cjs`), and outlines the **prioritized roadmap** so new mods can interact cleanly with every part of the game.
 
