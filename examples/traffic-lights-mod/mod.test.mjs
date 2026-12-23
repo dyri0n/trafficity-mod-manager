@@ -918,11 +918,12 @@ test("renderDelayRow and renderPhasePillRow wire range controls, stepping, aria-
     assert.deepEqual(selectedTgt, [102]);
 });
 
-test("static hygiene: no raw Parcel IDs or private globals; requireModule only in mod.js without duplicates", () => {
+test("static hygiene: no raw Parcel IDs, private globals, or any casts; requireModule only in mod.js without duplicates", () => {
     const jsFiles = fs.readdirSync(__dirname).filter((f) => f.endsWith(".js")).sort();
     assert.deepEqual(jsFiles, ["mod.js", "sync-scheduler.js", "sync-timeline.js", "toolbar.js", "turns.js", "ui-helpers.js"]);
 
     const parcelIdRe = /(["'])(?=[A-Za-z0-9]{5}\1)(?!REACT\1)(?:(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])|(?=[A-Za-z0-9]*[a-z][A-Za-z0-9]*[A-Z]))[A-Za-z0-9]{5}\1/g;
+    const anyCastRe = /@type\s*\{[^}]*\bany\b[^}]*\}|:\s*any\b/g;
     /** @type {string[]} */
     const modRequireKeys = [];
 
@@ -931,6 +932,7 @@ test("static hygiene: no raw Parcel IDs or private globals; requireModule only i
         assert.equal(src.includes("requireRouterModule"), false, `${file} must not reference requireRouterModule`);
         assert.equal(src.includes("__trafficity"), false, `${file} must not reference __trafficity`);
         assert.deepEqual(src.match(parcelIdRe) || [], [], `${file} must not contain 5-char Parcel module IDs`);
+        assert.deepEqual(src.match(anyCastRe) || [], [], `${file} must not contain any casts or ': any' annotations`);
 
         const reqMatches = [...src.matchAll(/game\.requireModule\(\s*["']([^"']+)["']\s*\)/g)];
         if (file !== "mod.js") {

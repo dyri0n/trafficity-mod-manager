@@ -616,6 +616,20 @@ export const buildSyncTimelineSvg = (h, { layout, linkId, linkEnabled = true, am
 };
 
 /**
+ * @typedef {{
+ *   link: TrafficLightSyncLink,
+ *   srcInter: TrafficityIntersectionRecord,
+ *   tgtInter: TrafficityIntersectionRecord,
+ *   srcLabel: string,
+ *   tgtLabel: string,
+ *   onChangeOffset: (nextOffset: number) => void,
+ *   onToggleEnabled: () => void,
+ *   onSyncNow: () => void,
+ *   onRemove: () => void,
+ * }} SyncTimelineCardProps
+ */
+
+/**
  * Creates the self-contained live Trigger-Centered (0s) timeline card React component.
  * Polls BOTH source and target traffic light real-time states at 150ms without re-rendering parent controls.
  * @param {TrafficityModuleMap["REACT"]["createElement"]} h
@@ -628,19 +642,7 @@ export const buildSyncTimelineSvg = (h, { layout, linkId, linkEnabled = true, am
  * }} deps
  */
 export const createSyncTimelineCard = (h, React, { game, scheduler, gracefulAmber, showDebugInfo }) => {
-    /**
-     * @param {{
-     *   link: TrafficLightSyncLink,
-     *   srcInter: TrafficityIntersectionRecord,
-     *   tgtInter: TrafficityIntersectionRecord,
-     *   srcLabel: string,
-     *   tgtLabel: string,
-     *   onChangeOffset: (nextOffset: number) => void,
-     *   onToggleEnabled: () => void,
-     *   onSyncNow: () => void,
-     *   onRemove: () => void,
-     * }} props
-     */
+    /** @param {SyncTimelineCardProps} props */
     const SyncTimelineCard = ({
         link,
         srcInter,

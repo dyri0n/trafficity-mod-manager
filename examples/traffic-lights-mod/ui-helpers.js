@@ -1,4 +1,8 @@
 /**
+ * @typedef {{ target: { value: string } }} RangeChangeEvent
+ */
+
+/**
  * Renders a shared Delay slider row (`-1s`, range input, `+1s`, plus optional inline label).
  * Reused by `SyncTimelineCard` and the "Add Sync Link" form.
  * @param {TrafficityModuleMap["REACT"]["createElement"]} h
@@ -40,7 +44,7 @@ export const renderDelayRow = (h, { label, value, min = 0, max, step = 1, onChan
             max: String(max),
             step: String(step),
             value: String(value),
-            onChange: (/** @type {any} */ e) => onChange(Math.max(min, Number(e.target.value) || 0)),
+            onChange: (/** @type {RangeChangeEvent} */ e) => onChange(Math.max(min, Number(e.target.value) || 0)),
         }),
         h(
             "button",

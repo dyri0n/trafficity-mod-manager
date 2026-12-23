@@ -33,6 +33,8 @@
     let catalog = { modsDir: "", mods: [] };
     /** @type {{ updateAvailable?: boolean, currentVersion?: string | null, latestVersion?: string | null } | null} */
     let updateStatus = null;
+    /** @type {Array<{ id: string, name?: string, currentVersion: string, latestVersion: string, downloadUrl?: string | null, modloaderVersion?: string | null }>} */
+    let modUpdates = [];
     /** @type {Map<string, string>} */
     let dependencyWarnings = new Map();
 
@@ -696,6 +698,10 @@
         INTERSECTION_PATHS: "hC3Yz",
         INTERSECTION_TOOLBAR: "6zlnf",
         INTERSECTION_SVG: "cJPTI",
+        INTERSECTION_SHAPE_SVG: "1V65Q",
+        LANE_PATH_SVG: "3Pn9L",
+        CONNECT_DIRECTED_POINTS: "7HeVp",
+        GENERATE_PATH_POINTS: "881G1",
         // Environment & Progression
         POLLUTION_FROM_BUILDINGS: "5x7Vi",
         POLLUTION_GRID: "d9GJQ",
@@ -899,6 +905,37 @@
             const gfxMod = game.requireModule("INTERSECTION_GRAPHICS");
             if (gfxMod && typeof gfxMod.updateIntersectionTrafficLightCircles === "function") {
                 gfxMod.updateIntersectionTrafficLightCircles(gs, intersection);
+            }
+            return true;
+        },
+        refreshTrafficLightCircles: (intersectionId) => {
+            const gs = g.__trafficityGameState;
+            const intersection = gs?.saveState?.intersections?.[intersectionId];
+            if (!gs || !intersection) return false;
+            const gfxMod = game.requireModule("INTERSECTION_GRAPHICS");
+            if (gfxMod && typeof gfxMod.updateIntersectionTrafficLightCircles === "function") {
+                gfxMod.updateIntersectionTrafficLightCircles(gs, intersection);
+                return true;
+            }
+            return false;
+        },
+        allocateIntersectionPhaseId: () => {
+            const gs = g.__trafficityGameState;
+            const id = gs?.saveState?.allocateIntersectionPhaseId?.();
+            return typeof id === "number" ? id : null;
+        },
+        syncIntersectionWorld: (intersectionId) => {
+            const gs = g.__trafficityGameState;
+            const ss = gs?.saveState;
+            const intersection = ss?.intersections?.[intersectionId];
+            if (!gs || !ss || !intersection) return false;
+            const pathsMod = game.requireModule("INTERSECTION_PATHS");
+            if (pathsMod && typeof pathsMod.updateIntersectionConnectionPaths === "function") {
+                pathsMod.updateIntersectionConnectionPaths(ss.laneSections, intersection, gs);
+            }
+            game.refreshTrafficLightCircles(intersectionId);
+            if (typeof ss.updateWorldState === "function") {
+                ss.updateWorldState(ss.laneSections, ss.junctions, ss.intersections);
             }
             return true;
         },
@@ -1244,7 +1281,7 @@
             if (!el || typeof el.closest !== "function") return false;
             return Boolean(
                 el.closest(
-                    '.toolbar-container, #trafficity-mod-manager-root, [id^="tmod-overlay-"], .ui-wheel-scroll, button, input, textarea, select',
+                    '.toolbar-container, #trafficity-mod-manager-root, [id^="tmod-overlay-"], .ui-wheel-scroll, .intersection-editing-window, .intersection-editing-panel, button, input, textarea, select',
                 ),
             );
         },
@@ -1948,6 +1985,19 @@
         return source.slice(0, idx) + injection + source.slice(idx);
     };
 
+    /**
+     * Injects per-turn phase gating (`phase.allowedTurns[sourceLaneId]`) into `car-worker`'s
+     * `isBidEligibleForEntity(crossable, comingFromId, carId)` without hardcoding minified names.
+     * @param {string} source
+     */
+    const injectTurnPhaseFilterIntoCarWorker = (source) => {
+        const re = /isBidEligibleForEntity\(([A-Za-z_$][\w$]*),([A-Za-z_$][\w$]*),([A-Za-z_$][\w$]*)\)\{/;
+        if (!re.test(source)) return source;
+        return source.replace(re, (match, cArg, srcArg, carArg) => {
+            return `${match}try{const _tmodInter=this.roadNetwork&&this.roadNetwork.intersections&&this.roadNetwork.intersections[${cArg}.id];if(_tmodInter&&this.intersectionMetadata&&!this.carHasCommittedToIntersectionCrossing(${carArg},${cArg}.id)){const _tmodPid=this.intersectionMetadata.getCurrentPhaseId(_tmodInter.id);const _tmodPh=_tmodInter.phases&&_tmodInter.phases[_tmodPid];const _tmodAllowed=_tmodPh&&_tmodPh.allowedTurns&&_tmodPh.allowedTurns[String(${srcArg})];if(Array.isArray(_tmodAllowed)){const _tmodCar=this.partitionCars&&this.partitionCars[${carArg}];if(_tmodCar&&_tmodCar.path){let _tmodTgt=null;const _tmodLen=Math.min(_tmodCar.path.length,48);for(let _k=0;_k<_tmodLen;_k++){const _pt=_tmodCar.path.get(_k);if(_pt&&_pt.crossableId===${cArg}.id){if(typeof _pt.headingToId==="number"){_tmodTgt=_pt.headingToId;break}if(typeof _pt.emergingFromIntersectionLaneSectionId==="number"){_tmodTgt=_pt.emergingFromIntersectionLaneSectionId;break}}}if(_tmodTgt!==null&&!_tmodAllowed.includes(_tmodTgt))return false;}}}}catch(_e){}`;
+        });
+    };
+
     const installWorkerBuildingHook = () => {
         if (workerHookInstalled || typeof window.Worker !== "function") return;
         workerHookInstalled = true;
@@ -1958,10 +2008,11 @@
          */
         function PatchedTrafficityWorker(scriptURL, options) {
             const urlStr = String(scriptURL);
-            const isGameWorker = !options?.type && (
-                urlStr.includes("car-worker") || urlStr.includes("happiness-worker") || urlStr.includes("pathfinding-worker")
-            );
-            if (!isGameWorker || customBuildings.size === 0 || typeof XMLHttpRequest !== "function") {
+            const isCarWorker = !options?.type && urlStr.includes("car-worker");
+            const isGameWorker = isCarWorker || (!options?.type && (
+                urlStr.includes("happiness-worker") || urlStr.includes("pathfinding-worker")
+            ));
+            if (!isGameWorker || (customBuildings.size === 0 && !isCarWorker) || typeof XMLHttpRequest !== "function") {
                 return new NativeWorker(scriptURL, options);
             }
             try {
@@ -1969,17 +2020,23 @@
                 xhr.open("GET", urlStr, false);
                 xhr.send(null);
                 if (xhr.status >= 200 && xhr.status < 300) {
-                    const payload = [...customBuildings.values()].map((b) => ({
-                        def: b.toWorkerSafeDefinition(),
-                        vehicles: b.vehicles,
-                        needsVisited: b.needsVisited,
-                    }));
-                    const patched = injectBuildingsIntoWorkerSource(xhr.responseText, payload);
+                    let patched = xhr.responseText;
+                    if (customBuildings.size > 0) {
+                        const payload = [...customBuildings.values()].map((b) => ({
+                            def: b.toWorkerSafeDefinition(),
+                            vehicles: b.vehicles,
+                            needsVisited: b.needsVisited,
+                        }));
+                        patched = injectBuildingsIntoWorkerSource(patched, payload);
+                    }
+                    if (isCarWorker) {
+                        patched = injectTurnPhaseFilterIntoCarWorker(patched);
+                    }
                     const blobUrl = URL.createObjectURL(new Blob([patched], { type: "application/javascript" }));
                     return new NativeWorker(blobUrl, options);
                 }
             } catch (err) {
-                console.warn("[TrafficityMods] Worker building patch fallback:", err);
+                console.warn("[TrafficityMods] Worker patch fallback:", err);
             }
             return new NativeWorker(scriptURL, options);
         }
@@ -2510,26 +2567,46 @@
             .replaceAll('"', "&quot;");
 
     const renderUpdateNotice = () => {
-        const hasUpdate = Boolean(updateStatus && updateStatus.updateAvailable && updateStatus.latestVersion);
-        const message = hasUpdate
+        const hasLoaderUpdate = Boolean(updateStatus && updateStatus.updateAvailable && updateStatus.latestVersion);
+        const modUpdateCount = modUpdates.length;
+        const hasModUpdates = modUpdateCount > 0;
+        const hasAnyUpdate = hasLoaderUpdate || hasModUpdates;
+        const loaderMessage = hasLoaderUpdate
             ? `Modloader v${updateStatus?.latestVersion} is available (running v${updateStatus?.currentVersion || "?"}). Close Trafficity and click Update Now in the Mod Manager.`
             : "";
+        const modSummary = hasModUpdates
+            ? modUpdates.map((u) => `${u.name || u.id} v${u.currentVersion} → v${u.latestVersion}`).join(", ")
+            : "";
+        const modMessage = hasModUpdates
+            ? `${modUpdateCount} mod update${modUpdateCount === 1 ? "" : "s"} available in the Mod Manager Registry tab: ${modSummary}.`
+            : "";
+        const bannerMessage = [loaderMessage, modMessage].filter(Boolean).join(" ");
 
         const root = document.getElementById("trafficity-mod-manager-root");
         if (root) {
             const pill = /** @type {HTMLElement | null} */ (root.querySelector("#tmod-pill"));
             if (pill) {
-                pill.title = hasUpdate
-                    ? `Open Mod Manager (F9) - Modloader v${updateStatus?.latestVersion} available`
-                    : "Open Mod Manager (F9)";
+                if (hasLoaderUpdate && hasModUpdates) {
+                    pill.title = `Open Mod Manager (F9) - Modloader v${updateStatus?.latestVersion} and ${modUpdateCount} mod update${modUpdateCount === 1 ? "" : "s"} available`;
+                } else if (hasLoaderUpdate) {
+                    pill.title = `Open Mod Manager (F9) - Modloader v${updateStatus?.latestVersion} available`;
+                } else if (hasModUpdates) {
+                    pill.title = `Open Mod Manager (F9) - ${modUpdateCount} mod update${modUpdateCount === 1 ? "" : "s"} available`;
+                } else {
+                    pill.title = "Open Mod Manager (F9)";
+                }
                 if (pill.classList && typeof pill.classList.toggle === "function") {
-                    pill.classList.toggle("tmod-has-update", hasUpdate);
+                    pill.classList.toggle("tmod-has-update", hasAnyUpdate);
                 }
             }
             const pillTrack = /** @type {HTMLElement | null} */ (root.querySelector("#tmod-pill-track"));
             if (pillTrack) {
-                if (hasUpdate) {
-                    const beltLabel = `Mods (${enabledMods.length}) • Update v${updateStatus?.latestVersion}`;
+                if (hasAnyUpdate) {
+                    const beltLabel = hasLoaderUpdate && hasModUpdates
+                        ? `Mods (${enabledMods.length}) • Update v${updateStatus?.latestVersion} + ${modUpdateCount} mod${modUpdateCount === 1 ? "" : "s"}`
+                        : hasLoaderUpdate
+                            ? `Mods (${enabledMods.length}) • Update v${updateStatus?.latestVersion}`
+                            : `Mods (${enabledMods.length}) • ${modUpdateCount} mod update${modUpdateCount === 1 ? "" : "s"}`;
                     const escaped = escapeHtml(beltLabel);
                     pillTrack.innerHTML = `<span class="tmod-pill-copy">${escaped}</span><span class="tmod-pill-copy" aria-hidden="true">${escaped}</span>`;
                 } else {
@@ -2538,8 +2615,8 @@
             }
             const banner = /** @type {HTMLElement | null} */ (root.querySelector("#tmod-update-banner"));
             if (banner) {
-                banner.textContent = message;
-                banner.style.display = hasUpdate ? "block" : "none";
+                banner.textContent = bannerMessage;
+                banner.style.display = hasAnyUpdate ? "block" : "none";
             }
         }
 
@@ -2547,9 +2624,25 @@
         if (vmn) {
             const hint = /** @type {HTMLElement | null} */ (vmn.querySelector("#tmod-vmn-update-hint"));
             if (hint) {
-                hint.textContent = message;
-                hint.style.display = hasUpdate ? "block" : "none";
+                hint.textContent = loaderMessage;
+                hint.style.display = hasLoaderUpdate ? "block" : "none";
             }
+        }
+    };
+
+    /** @param {boolean} [forceRefresh] */
+    const fetchModUpdates = async (forceRefresh = false) => {
+        if (typeof fetch !== "function") return;
+        try {
+            const res = await fetch(forceRefresh ? "/api/mod-updates?refresh=1" : "/api/mod-updates");
+            if (!res || !res.ok) return;
+            const data = await res.json();
+            if (data && data.ok === true && Array.isArray(data.updates)) {
+                modUpdates = data.updates;
+                renderManager();
+            }
+        } catch {
+            // Offline or registry unreachable; keep UI quiet.
         }
     };
 
@@ -2576,6 +2669,10 @@
         list.innerHTML = catalog.mods
             .map((mod) => {
                 const warn = dependencyWarnings.get(mod.id);
+                const modUpdate = modUpdates.find((entry) => entry.id === mod.id);
+                const updateBadge = modUpdate
+                    ? `<span class="tmod-badge tmod-badge-update">Update v${escapeHtml(modUpdate.latestVersion)}</span>`
+                    : "";
                 const deps = [...(mod.dependencies || []), ...(mod.optionalDependencies || [])];
                 const depBadge = deps.length > 0 ? `<span class="tmod-badge">${deps.length} dep${deps.length === 1 ? "" : "s"}</span>` : "";
                 const loaderBadge = mod.modloaderVersion
@@ -2587,6 +2684,7 @@
                             <div class="tmod-item-title">
                                 <strong>${escapeHtml(mod.name)}</strong>
                                 <span class="tmod-ver">v${escapeHtml(mod.version)}</span>
+                                ${updateBadge}
                                 ${loaderBadge}
                                 ${depBadge}
                             </div>
@@ -2633,7 +2731,7 @@
         const style = document.createElement("style");
         style.textContent = `
             #trafficity-mod-manager-root { position: fixed; inset: 0; pointer-events: none; font-family: system-ui, -apple-system, sans-serif; }
-            #tmod-pill-dock { position: fixed; right: 14px; bottom: 14px; z-index: 10; display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; pointer-events: none; }
+            #tmod-pill-dock { position: fixed; right: 14px; bottom: 14px; z-index: 999990; display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; pointer-events: none; }
             #tmod-pill { pointer-events: auto; position: relative; flex-shrink: 0; background: rgba(18, 22, 30, 0.88); color: #f3f6fc; border: 1px solid rgba(255,255,255,0.16); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; backdrop-filter: blur(8px); box-shadow: 0 4px 16px rgba(0,0,0,0.35); display: inline-flex; align-items: center; }
             #tmod-pill:hover { background: rgba(34, 42, 58, 0.96); }
             #tmod-pill.tmod-has-update { background: rgba(6, 95, 70, 0.92); border-color: #10b981; color: #ecfdf5; animation: tmod-update-aura 2.4s ease-out infinite; }
@@ -2676,6 +2774,7 @@
             .tmod-ver, .tmod-author { font-size: 11px; color: #94a3b8; }
             .tmod-desc { font-size: 12px; color: #cbd5e1; margin-top: 4px; }
             .tmod-badge { font-size: 10px; background: rgba(59, 130, 246, 0.25); color: #93c5fd; padding: 1px 6px; border-radius: 999px; }
+            .tmod-badge-update { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
             .tmod-switch { position: relative; display: inline-block; width: 38px; height: 22px; flex-shrink: 0; }
             .tmod-switch input { opacity: 0; width: 0; height: 0; }
             .tmod-slider { position: absolute; cursor: pointer; inset: 0; background: #475569; border-radius: 22px; transition: 0.15s; }
@@ -2768,6 +2867,7 @@
                 catalog = await res.json();
                 renderManager();
             }
+            await fetchModUpdates(true);
         });
         const doReload = () => {
             if (window.trafficityDesktop && typeof window.trafficityDesktop.reloadGame === "function") {
@@ -2791,6 +2891,7 @@
                     }
                 })
                 .catch(() => {});
+            fetchModUpdates(false);
         }
     };
 

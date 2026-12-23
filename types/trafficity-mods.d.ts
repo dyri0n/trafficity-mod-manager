@@ -517,6 +517,12 @@ declare global {
         };
         /** SharedArrayBuffer resident metadata store. */
         parallelResidentMetadata?: unknown;
+        /** Allocate a fresh unique intersection phase ID. */
+        allocateIntersectionPhaseId?(): number;
+        /** Rebuild world geometry and simulation state after road, junction, or intersection mutations. */
+        updateWorldState?(laneSections: unknown, junctions: unknown, intersections: unknown): void;
+        /** Push updated keep-clear and intersection timing state to simulation Web Workers. */
+        syncKeepClearWorldToWorkers?(): void;
     }
 
     /** Logical journey category filter or classification (`"commercial"`, `"industrial"`, `"acrossMap"`, `"goodsDelivery"`, or resource slugs like `"food"`, `"copper"`, `"iron"`, `"steel"`, `"cpg"`). */
@@ -629,6 +635,10 @@ declare global {
         mouseIsDown?: boolean;
         /** Whether a modal dialog is currently blocking world interaction. */
         isModalDialogOpen?: boolean;
+        /** Whether the pointer is currently hovering over React HUD/UI chrome. */
+        isPointerOverUi?: boolean;
+        /** Currently selected road definition for road construction. */
+        selectedRoadDefinition?: unknown;
         /** Active UI mode (e.g. `{ mode: "intersection editing", intersectionId: number }`). */
         uiMode?: { mode: string; intersectionId?: number; [key: string]: unknown };
         /** Currently held modifier/shortcut keys. */
@@ -746,10 +756,24 @@ declare global {
         BUILDING_TOOLTIP_UI: { BuildingTypeTooltip: (props: { buildingDefinition: TrafficityBuildingDefinition }) => { props?: { children?: unknown } } };
         BUILDING_VIEW_PANEL_UI: { BuildingViewPanel: unknown };
         BUILDING_HAPPINESS: { getOverallHappinessForBuilding(meta: unknown, buildingId: number, buildingType: string): number };
-        ROAD_CONSTANTS: { LANE_WIDTH: number; LANE_POINT_SPACING: number; MINIMUM_TURN_RADIUS: number; SIDEWALK_WIDTH: number };
+        ROAD_CONSTANTS: {
+            LANE_WIDTH: number;
+            LANE_POINT_SPACING: number;
+            MINIMUM_TURN_RADIUS: number;
+            SIDEWALK_WIDTH: number;
+            /** Forward offset along incoming lane endpoints for intersection traffic-light circles. */
+            TRAFFIC_LIGHT_CIRCLE_OFFSET?: number;
+        };
         ROAD_SNAP: TrafficitySnapModule;
         ROAD_PLACEMENT: { getRoadConstructionActionWithPlacement(gameState: TrafficityGameState, startPoint: TrafficityRoadPointRef, endPoint: TrafficityRoadPointRef): TrafficityRoadConstructionResult };
-        ROAD_CONSTRUCTION: { getRoadConstructionAction(gameState: TrafficityGameState, startPoint: TrafficityRoadPointRef, endPoint: TrafficityRoadPointRef): TrafficityRoadConstructionResult["constructionAction"] };
+        ROAD_CONSTRUCTION: {
+            getRoadConstructionAction(
+                gameState: TrafficityGameState,
+                startPoint: TrafficityRoadPointRef,
+                endPoint: TrafficityRoadPointRef,
+                roadDefinition?: unknown,
+            ): TrafficityRoadConstructionResult["constructionAction"];
+        };
         ROAD_CONFIRM: {
             confirmDraftConstruction(gameState: TrafficityGameState, action: unknown, opts?: unknown): unknown;
             confirmDraftRoadConstruction?(gameState: TrafficityGameState, ...args: unknown[]): unknown;
@@ -785,6 +809,8 @@ declare global {
         INTERSECTION_GRAPHICS: {
             updateIntersectionTrafficLightCircles(gameState: TrafficityGameState, intersection: TrafficityIntersectionRecord): void;
             updateIntersectionGraphics(gameState: TrafficityGameState, intersection: TrafficityIntersectionRecord, handleEvent?: unknown): void;
+            /** Remove all PixiJS graphics associated with a deleted intersection. */
+            removeIntersectionGraphics?(gameState: TrafficityGameState, intersectionId: number): void;
         };
         INTERSECTION_PATHS: {
             updateIntersectionConnectionPaths(laneSections: unknown, intersection: TrafficityIntersectionRecord, gameState?: TrafficityGameState): void;
@@ -801,6 +827,12 @@ declare global {
         LANE_PATH_SVG: {
             generateLanePathSVGPolygon(points: unknown[], fill: string, width: number): { points: string; fill: string };
             generateDashedLanePathSVGPolygons(points: unknown[], fill: string, width: number, dash: number, gap: number): Array<{ points: string; fill: string }>;
+        };
+        CONNECT_DIRECTED_POINTS: {
+            connectDirectedPoints(x1: number, y1: number, a1: number, x2: number, y2: number, a2: number, elevation: number): { result: string; pathComponents?: unknown[] };
+        };
+        GENERATE_PATH_POINTS: {
+            generatePointsAlongPath(components: unknown[], elevation: number, reverse: boolean, startOffset: number, endOffset: number): Array<{ x: number; y: number; a: number; elevation?: number; curvature?: number }>;
         };
         REACT: {
             useState: <T>(init: T | (() => T)) => [T, (next: T | ((prev: T) => T)) => void];
@@ -943,6 +975,12 @@ declare global {
         getTrafficLightStatus(intersectionId: number): TrafficityTrafficLightStatus | null;
         /** Immediately switch an intersection to `phaseId` (or trigger its amber lead-in when `{ amberOnly: true }`) and refresh traffic-light circles. */
         setTrafficLightPhase(intersectionId: number, phaseId: number, options?: { durationSeconds?: number; amberOnly?: boolean }): boolean;
+        /** Refresh the world-space traffic-light indicator circles for `intersectionId` via `INTERSECTION_GRAPHICS`. Returns `true` if updated. */
+        refreshTrafficLightCircles(intersectionId: number): boolean;
+        /** Allocate a fresh unique phase ID from the active save state, or `null` if unavailable. */
+        allocateIntersectionPhaseId(): number | null;
+        /** Recompute connection paths, refresh traffic-light circles, and rebuild world state for `intersectionId` (safe no-op if any module/method is absent). */
+        syncIntersectionWorld(intersectionId: number): boolean;
         /** Subscribe to a high-level game lifecycle event. Returns an unsubscribe function. */
         on<K extends keyof TrafficityGameEventMap>(event: K, handler: TrafficityGameEventMap[K]): () => void;
         /** Resolve a typed internal Trafficity module by official `game.MODULES` name. */

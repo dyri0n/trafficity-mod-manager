@@ -100,7 +100,6 @@ export default function setupTrafficLightsMod(mods, game) {
             React: game.requireModule("REACT"),
             connMod: game.requireModule("INTERSECTION_CONNECTIONS"),
             gfxMod: game.requireModule("INTERSECTION_GRAPHICS"),
-            pathsMod: game.requireModule("INTERSECTION_PATHS"),
             shapeMod: game.requireModule("INTERSECTION_SHAPE_SVG"),
             laneSvgMod: game.requireModule("LANE_PATH_SVG"),
             renderColors: game.requireModule("RENDER_COLORS"),

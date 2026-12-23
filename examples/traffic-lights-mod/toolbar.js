@@ -156,15 +156,15 @@ export const deleteTrafficLightAction = ({ game, gameState, ss, intersection, sy
             if (sec.intersectionIdAtStart === targetId) sec.intersectionIdAtStart = undefined;
             if (sec.intersectionIdAtEnd === targetId) sec.intersectionIdAtEnd = undefined;
         }
-        /** @type {any} */ (gfxMod)?.removeIntersectionGraphics?.(gameState, targetId);
-        /** @type {any} */ (ss).updateWorldState?.(ss.laneSections, ss.junctions, ss.intersections);
+        gfxMod?.removeIntersectionGraphics?.(gameState, targetId);
+        ss.updateWorldState?.(ss.laneSections, ss.junctions, ss.intersections);
     }
 
     // Best-effort: reconnect opposing road stubs using native road construction if available
-    const buildRoadFn = /** @type {any} */ (roadConstMod)?.getRoadConstructionAction;
+    const buildRoadFn = roadConstMod?.getRoadConstructionAction;
     if (typeof buildRoadFn === "function" && typeof confirmFn === "function" && roadEndsSnapshot.length >= 2) {
         try {
-            const roadDef = /** @type {any} */ (gameState).selectedRoadDefinition;
+            const roadDef = gameState.selectedRoadDefinition;
             if (roadDef) {
                 const used = new Set();
                 for (let i = 0; i < roadEndsSnapshot.length; i++) {
@@ -235,7 +235,6 @@ export const deleteTrafficLightAction = ({ game, gameState, ss, intersection, sy
  *     React: TrafficityModuleMap["REACT"] | null | undefined,
  *     connMod: TrafficityModuleMap["INTERSECTION_CONNECTIONS"] | null | undefined,
  *     gfxMod: TrafficityModuleMap["INTERSECTION_GRAPHICS"] | null | undefined,
- *     pathsMod: TrafficityModuleMap["INTERSECTION_PATHS"] | null | undefined,
  *     shapeMod: TrafficityModuleMap["INTERSECTION_SHAPE_SVG"] | null | undefined,
  *     laneSvgMod: TrafficityModuleMap["LANE_PATH_SVG"] | null | undefined,
  *     renderColors: TrafficityModuleMap["RENDER_COLORS"] | null | undefined,
@@ -255,7 +254,6 @@ export const installToolbarReplacement = ({ game, config, syncState, deps }) => 
         React,
         connMod,
         gfxMod,
-        pathsMod,
         shapeMod,
         laneSvgMod,
         renderColors,
@@ -276,16 +274,20 @@ export const installToolbarReplacement = ({ game, config, syncState, deps }) => 
     const SyncTimelineCard = createSyncTimelineCard(h, React, { game, scheduler, gracefulAmber, showDebugInfo });
 
     /**
-     * Isolated phase header banner so the 200ms progress-bar update only re-renders
-     * this tiny bar and never forces SVG re-renders across the toolbar.
-     * @param {{
+     * @typedef {{
      *   label: string,
      *   isCurrent: boolean,
      *   meta: TrafficitySaveState["intersectionMetadata"] | null | undefined,
      *   intersectionId: number,
      *   durationSeconds: number,
      *   onJump: () => void,
-     * }} props
+     * }} PhaseBannerProps
+     */
+
+    /**
+     * Isolated phase header banner so the 200ms progress-bar update only re-renders
+     * this tiny bar and never forces SVG re-renders across the toolbar.
+     * @param {PhaseBannerProps} props
      */
     const PhaseBanner = ({ label, isCurrent, meta, intersectionId, durationSeconds, onJump }) => {
         const computePct = () => {
@@ -387,7 +389,7 @@ export const installToolbarReplacement = ({ game, config, syncState, deps }) => 
         React.useEffect(() => {
             return () => {
                 if (gameState) {
-                    /** @type {any} */ (gameState).isPointerOverUi = false;
+                    gameState.isPointerOverUi = false;
                 }
             };
         }, [gameState]);
@@ -416,7 +418,7 @@ export const installToolbarReplacement = ({ game, config, syncState, deps }) => 
             if (gameState.worldSelection) {
                 gameState.worldSelection = { type: "none" };
             }
-            /** @type {any} */ (gameState).isPointerOverUi = false;
+            gameState.isPointerOverUi = false;
             game.playSfx?.("click");
             gameState.requestUiRefresh?.();
         }, [gameState]);
@@ -535,17 +537,15 @@ export const installToolbarReplacement = ({ game, config, syncState, deps }) => 
 
         const meta = ss.intersectionMetadata;
         const refreshCircles = () => {
-            gfxMod?.updateIntersectionTrafficLightCircles?.(gameState, intersection);
+            game.refreshTrafficLightCircles(intersection.id);
         };
         const syncWorld = () => {
-            pathsMod?.updateIntersectionConnectionPaths?.(ss.laneSections, intersection, gameState);
+            game.syncIntersectionWorld(intersection.id);
             forceRefresh();
-            refreshCircles();
-            /** @type {any} */ (ss).updateWorldState?.(ss.laneSections, ss.junctions, ss.intersections);
         };
 
         const phaseCtx = {
-            allocatePhaseId: () => /** @type {any} */ (ss).allocateIntersectionPhaseId?.(),
+            allocatePhaseId: () => game.allocateIntersectionPhaseId(),
             syncLinks: syncState.getLinks(),
             saveLinks: syncState.saveLinks,
             syncWorld,
@@ -628,7 +628,7 @@ export const installToolbarReplacement = ({ game, config, syncState, deps }) => 
                     phases: JSON.parse(JSON.stringify(intersection.phases)),
                 };
                 modIntersection.freeFlow = true;
-                const singleId = intersection.phaseIds[0] ?? /** @type {any} */ (ss).allocateIntersectionPhaseId?.() ?? 1;
+                const singleId = intersection.phaseIds[0] ?? game.allocateIntersectionPhaseId() ?? 1;
                 intersection.phaseIds = [singleId];
                 intersection.phases = {
                     [singleId]: {
@@ -723,12 +723,12 @@ export const installToolbarReplacement = ({ game, config, syncState, deps }) => 
             game.playSfx?.("click");
             phase.durationSeconds = Math.max(5, phase.durationSeconds + delta);
             forceRefresh();
-            /** @type {any} */ (ss).syncKeepClearWorldToWorkers?.();
+            ss.syncKeepClearWorldToWorkers?.();
         };
 
         const addPhase = () => {
             game.playSfx?.("click");
-            const newId = /** @type {any} */ (ss).allocateIntersectionPhaseId?.();
+            const newId = game.allocateIntersectionPhaseId();
             if (typeof newId !== "number") return;
             intersection.phaseIds.push(newId);
             intersection.phases[newId] = { id: newId, durationSeconds: 10, laneEndsWithGreenLight: [] };
@@ -745,7 +745,7 @@ export const installToolbarReplacement = ({ game, config, syncState, deps }) => 
             intersection.phaseIds = copy;
             forceRefresh();
             refreshCircles();
-            /** @type {any} */ (ss).syncKeepClearWorldToWorkers?.();
+            ss.syncKeepClearWorldToWorkers?.();
         };
 
         const deletePhase = (/** @type {number} */ phaseId) => {

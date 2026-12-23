@@ -365,7 +365,7 @@ export const buildArrowheadPoints = (pts, size = 9) => {
  */
 export const collectIntersectionTurns = (gameState, intersection, connMod, roadConstants) => {
     const laneSections = gameState.saveState?.laneSections || {};
-    const circleOffset = /** @type {any} */ (roadConstants)?.TRAFFIC_LIGHT_CIRCLE_OFFSET ?? 8;
+    const circleOffset = roadConstants?.TRAFFIC_LIGHT_CIRCLE_OFFSET ?? 8;
     const laneHalf = (roadConstants?.LANE_WIDTH ?? 20) / 2;
     const colorMap = connMod && typeof connMod.generateSourceLaneColorMap === "function"
         ? connMod.generateSourceLaneColorMap(gameState, intersection.id)
