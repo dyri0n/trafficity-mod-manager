@@ -14,11 +14,12 @@
   {
     "id": "redo-mod",
     "name": "Redo Support",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "modloaderVersion": "1.4.6",
     "author": "Trafficity Mod Manager",
     "description": "Adds a Redo stack on top of Trafficity's undo journal, provides the 'redo' service for other mods, and binds Ctrl+Y / Ctrl+Shift+Z.",
-    "downloadUrl": "https://github.com/dyri0n/trafficity-mod-manager/releases/latest/download/redo-mod.zip"
+    "downloadUrl": "https://github.com/dyri0n/trafficity-mod-manager/releases/download/mods-channel/redo-mod-v1.0.1.zip",
+    "sha256": "974b172af224ed3d6a92d43f5ed08d74cb8e3c5d8f701e6ee33bd00145f25644"
   },
   {
     "id": "snap-perf-fix",
