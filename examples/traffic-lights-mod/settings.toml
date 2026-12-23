@@ -31,3 +31,9 @@ value = true
 type = "boolean"
 label = "Show Sync Links on Map"
 description = "Draw directional sync arrows and offset labels on the map while editing a traffic light."
+
+[show_debug_info]
+value = false
+type = "boolean"
+label = "Show Technical IDs & Timings"
+description = "Display raw intersection IDs, distances, decimal offset inputs, and amber bar labels."
