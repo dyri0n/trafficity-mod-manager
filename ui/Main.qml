@@ -44,6 +44,26 @@ ApplicationWindow {
         return ""
     }
 
+    function registryModVersion(modId) {
+        if (!modId) return ""
+        for (var i = 0; i < backend.registryMods.length; i++) {
+            if (backend.registryMods[i].id === modId) return backend.registryMods[i].version || ""
+        }
+        return ""
+    }
+
+    function availableModUpdateCount() {
+        var count = 0
+        for (var i = 0; i < backend.mods.length; i++) {
+            var m = backend.mods[i]
+            var regVer = registryModVersion(m.id)
+            if (regVer.length > 0 && backend.compareVersions(regVer, m.version || "") > 0) {
+                count++
+            }
+        }
+        return count
+    }
+
     component ActionButton: Button {
         property bool primary: false
         implicitHeight: 34
@@ -493,7 +513,10 @@ ApplicationWindow {
             id: tabRow
 
             ActionButton {
-                text: "Installed Mods (" + backend.mods.length + ")"
+                property int updateCount: root.availableModUpdateCount()
+                text: updateCount > 0
+                    ? ("Installed Mods (" + backend.mods.length + " • " + updateCount + " update" + (updateCount === 1 ? "" : "s") + ")")
+                    : ("Installed Mods (" + backend.mods.length + ")")
                 primary: tabRow.activeTab === 0
                 onClicked: tabRow.activeTab = 0
             }
@@ -580,12 +603,15 @@ ApplicationWindow {
                 }
 
                 delegate: Rectangle {
+                    id: installedCard
+                    property string latestRegVersion: root.registryModVersion(modelData.id)
+                    property bool updateAvailable: latestRegVersion.length > 0 && backend.compareVersions(latestRegVersion, modelData.version || "") > 0
                     width: modList.width
                     implicitHeight: rowLayout.implicitHeight + 18
                     radius: 7
                     color: "#1c2432"
                     border.width: 1
-                    border.color: modelData.error ? "#ef4444" : "#2a3446"
+                    border.color: modelData.error ? "#ef4444" : (installedCard.updateAvailable ? "#10b981" : "#2a3446")
 
                     RowLayout {
                         id: rowLayout
@@ -613,10 +639,30 @@ ApplicationWindow {
                                     wrapMode: Text.WordWrap
                                     width: Math.min(implicitWidth, parent.width)
                                 }
-                                Text {
-                                    text: "v" + modelData.version
-                                    color: "#94a3b8"
-                                    font.pixelSize: 11
+                                Row {
+                                    spacing: 4
+                                    Text {
+                                        text: "v" + modelData.version
+                                        color: installedCard.updateAvailable ? "#64748b" : "#94a3b8"
+                                        font.pixelSize: 11
+                                    }
+                                    Rectangle {
+                                        visible: installedCard.updateAvailable
+                                        radius: 4
+                                        color: "#064e3b"
+                                        border.width: 1
+                                        border.color: "#10b981"
+                                        implicitWidth: updBadgeText.implicitWidth + 10
+                                        implicitHeight: updBadgeText.implicitHeight + 4
+                                        Text {
+                                            id: updBadgeText
+                                            anchors.centerIn: parent
+                                            text: "Update → v" + installedCard.latestRegVersion
+                                            color: "#6ee7b7"
+                                            font.pixelSize: 10
+                                            font.weight: Font.Bold
+                                        }
+                                    }
                                 }
                                 Text {
                                     visible: modelData.author.length > 0
@@ -659,6 +705,14 @@ ApplicationWindow {
                                 font.pixelSize: 11
                                 wrapMode: Text.WordWrap
                             }
+                        }
+
+                        ActionButton {
+                            visible: installedCard.updateAvailable
+                            text: "Update"
+                            primary: true
+                            enabled: !backend.isBusy
+                            onClicked: backend.installMod(modelData.id)
                         }
 
                         ActionButton {

@@ -1,0 +1,130 @@
+# Publishes official mod-only updates to the single rolling GitHub Release `mods-channel`
+# (zero new tags, never touches `releases/latest` or triggers modloader update alerts)
+# and automatically commits the updated `registry.json` entries back to `main`.
+name: Publish Mod Updates (mods-channel)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "examples/**"
+  workflow_dispatch:
+    inputs:
+      mod_id:
+        description: "Optional single official mod id to publish/republish (e.g. redo-mod)"
+        required: false
+        type: string
+      force_all:
+        description: "Publish all official mods currently listed in registry.json"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mods-channel-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Test, Pack & Update mods-channel
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Compute mods to publish
+        id: plan
+        run: |
+          ARGS=("--plan")
+          if [[ -n "${{ inputs.mod_id }}" ]]; then
+            ARGS+=("--mod-id" "${{ inputs.mod_id }}")
+          elif [[ "${{ inputs.force_all }}" == "true" ]]; then
+            ARGS+=("--all")
+          fi
+          node src/mod-channel.mjs "${ARGS[@]}" > plan.json
+          COUNT=$(node -p "JSON.parse(require('fs').readFileSync('plan.json','utf8')).length")
+          echo "count=${COUNT}" >> "$GITHUB_OUTPUT"
+          echo "Mods to publish: ${COUNT}"
+          cat plan.json
+
+      - name: Test, package ZIPs, and compute SHA-256
+        if: steps.plan.outputs.count != '0'
+        run: |
+          mkdir -p dist-mods
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const crypto = require("node:crypto");
+            const { execFileSync } = require("node:child_process");
+
+            const plan = JSON.parse(fs.readFileSync("plan.json", "utf8"));
+            const updates = [];
+
+            for (const mod of plan) {
+              const tests = fs.readdirSync(mod.relDir).filter((f) => f.endsWith(".test.mjs"));
+              if (tests.length > 0) {
+                console.log(`Testing ${mod.id} (${tests.join(", ")})...`);
+                execFileSync("node", ["--test", ...tests.map((t) => path.join(mod.relDir, t))], { stdio: "inherit" });
+              }
+
+              const outZip = path.resolve("dist-mods", mod.assetName);
+              console.log(`Packaging ${mod.id} v${mod.version} -> ${mod.assetName}`);
+              execFileSync(
+                "zip",
+                ["-r", outZip, ".", "-x", "*.test.mjs", "*.zip", ".tmod-origin.json"],
+                { cwd: mod.relDir, stdio: "inherit" },
+              );
+
+              const sha256 = crypto.createHash("sha256").update(fs.readFileSync(outZip)).digest("hex");
+              updates.push({
+                id: mod.id,
+                version: mod.version,
+                modloaderVersion: mod.modloaderVersion,
+                assetName: mod.assetName,
+                sha256,
+              });
+            }
+
+            fs.writeFileSync("updates.json", JSON.stringify(updates, null, 2) + "\n", "utf8");
+          '
+          ls -lh dist-mods/
+          cat updates.json
+
+      - name: Ensure fixed mods-channel release exists and upload assets
+        if: steps.plan.outputs.count != '0'
+        run: |
+          if ! gh release view mods-channel >/dev/null 2>&1; then
+            gh release create mods-channel \
+              --target main \
+              --title "Mod Updates Channel" \
+              --notes "Rolling asset host for independent official mod updates referenced by registry.json. Do not mark as Latest." \
+              --latest=false
+          fi
+          gh release upload mods-channel dist-mods/*.zip --clobber
+
+      - name: Update registry.json and push to main
+        if: steps.plan.outputs.count != '0'
+        run: |
+          node src/mod-channel.mjs --apply-json updates.json --repo "${{ github.repository }}"
+          if [[ -n "$(git status --porcelain registry.json)" ]]; then
+            MOD_LIST=$(node -p "JSON.parse(require('fs').readFileSync('updates.json','utf8')).map(u => u.id + '@' + u.version).join(', ')")
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add registry.json
+            git commit -m "chore(registry): publish ${MOD_LIST} to mods-channel [skip ci] [skip release]"
+            git pull --rebase origin main
+            git push origin main
+          else
+            echo "registry.json already up to date."
+          fi

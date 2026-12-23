@@ -231,6 +231,7 @@ void Backend::runPatcherArgs(const QStringList &args, bool isStatusQuery) {
                     }
                     emit stateChanged();
                     loadModsFromDisk();
+                    syncBetaUpdatesToModsConfig();
                 }
             } else {
                 m_statusText = QStringLiteral("Status Check Failed");
@@ -687,9 +688,23 @@ void Backend::runNodeAsync(const QStringList &args, const std::function<void(int
 }
 
 void Backend::fetchRegistry() {
-    if (m_isBusy) return;
+    if (m_isFetchingRegistry) return;
+    const QString scriptPath = QDir(m_repoRoot).filePath(QStringLiteral("src/registry.mjs"));
+    if (!QFile::exists(scriptPath)) {
+        return;
+    }
+    m_isFetchingRegistry = true;
     appendLog(QStringLiteral("Fetching community mod registry..."));
-    runNodeAsync({ QDir(m_repoRoot).filePath(QStringLiteral("src/registry.mjs")), QStringLiteral("--list") }, [this](int exitCode, const QByteArray &out) {
+    auto *proc = new QProcess(this);
+    proc->setWorkingDirectory(m_repoRoot);
+    connect(proc, &QProcess::finished, this, [this, proc](int exitCode, QProcess::ExitStatus) {
+        const QByteArray out = proc->readAllStandardOutput();
+        const QByteArray err = proc->readAllStandardError();
+        proc->deleteLater();
+        m_isFetchingRegistry = false;
+        if (!err.trimmed().isEmpty()) {
+            appendLog(QString::fromUtf8(err));
+        }
         if (exitCode != 0) {
             appendLog(QStringLiteral("Registry fetch failed (exit %1).").arg(exitCode));
             return;
@@ -717,8 +732,28 @@ void Backend::fetchRegistry() {
         }
         m_registryMods = list;
         emit registryChanged();
-        appendLog(QStringLiteral("Loaded %1 mod(s) from registry.").arg(list.size()));
+        int modUpdates = 0;
+        for (const QVariant &rv : list) {
+            const QVariantMap rm = rv.toMap();
+            if (isModUpdateAvailable(rm.value(QStringLiteral("id")).toString(),
+                                     rm.value(QStringLiteral("version")).toString())) {
+                modUpdates++;
+            }
+        }
+        if (modUpdates > 0) {
+            appendLog(QStringLiteral("Loaded %1 mod(s) from registry (%2 mod update(s) available).")
+                          .arg(list.size())
+                          .arg(modUpdates));
+        } else {
+            appendLog(QStringLiteral("Loaded %1 mod(s) from registry.").arg(list.size()));
+        }
     });
+    connect(proc, &QProcess::errorOccurred, this, [this, proc](QProcess::ProcessError) {
+        appendLog(QStringLiteral("Failed to fetch registry: %1").arg(proc->errorString()));
+        proc->deleteLater();
+        m_isFetchingRegistry = false;
+    });
+    proc->start(QStringLiteral("node"), { scriptPath, QStringLiteral("--list") });
 }
 
 static bool parseSemver(const QString &raw, int &maj, int &min, int &patch, QString &pre) {
@@ -1099,6 +1134,7 @@ void Backend::setBetaUpdatesEnabled(bool enabled) {
 }
 
 void Backend::checkForUpdate() {
+    fetchRegistry();
     const QString scriptPath = QDir(m_repoRoot).filePath(QStringLiteral("src/updater.mjs"));
     if (!QFile::exists(scriptPath)) {
         return;

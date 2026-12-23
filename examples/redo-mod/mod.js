@@ -70,17 +70,6 @@ export const buildRedoSubRecord = (subRecord, gameState, history) => {
         };
     });
 
-    /**
-     * @param {Array<{ id: number | string, [key: string]: unknown }> | undefined} arr
-     * @param {Record<string, Record<string, unknown>> | undefined} dict
-     */
-    const snapshotRemovedCrossables = (arr, dict) =>
-        (arr || []).map((item) => {
-            const liveId = resolveRenamed(renames?.crossable, item.id);
-            const live = dict?.[String(liveId)];
-            return live ? { ...live, id: item.id } : item;
-        });
-
     const newCreatedLaneSections = (r.removedLaneSections || []).map((item) => ({
         id: item.id,
         links: item.links,
@@ -94,13 +83,16 @@ export const buildRedoSubRecord = (subRecord, gameState, history) => {
             createdLaneSections: newCreatedLaneSections,
             removedLaneSections: snapshotRemovedLaneSections,
             createdJunctions: r.removedJunctions || [],
-            removedJunctions: snapshotRemovedCrossables(r.createdJunctions, ss?.junctions),
+            removedJunctions: r.createdJunctions || [],
             createdIntersections: r.removedIntersections || [],
-            removedIntersections: snapshotRemovedCrossables(r.createdIntersections, ss?.intersections),
+            removedIntersections: r.createdIntersections || [],
             changedLaneSections: swapBeforeAfter(r.changedLaneSections),
             changedJunctions: swapBeforeAfter(r.changedJunctions),
             changedIntersections: swapBeforeAfter(r.changedIntersections),
             changedBuildingTargets: swapBeforeAfter(r.changedBuildingTargets),
+            roundaboutsBefore: r.roundaboutsAfter || [],
+            roundaboutsAfter: r.roundaboutsBefore || [],
+            removedBuildings: [],
         },
     };
 };
@@ -198,6 +190,16 @@ export const createRedoController = (gameFacade) => {
                                 break;
                             }
                             built.push(rSub);
+                            if (
+                                sub.kind === "confirm" &&
+                                Array.isArray(sub.record?.removedBuildings) &&
+                                sub.record.removedBuildings.length > 0
+                            ) {
+                                built.push({
+                                    kind: "buildings placed",
+                                    buildings: sub.record.removedBuildings,
+                                });
+                            }
                         }
                         if (built.length > 0) redoSubRecords = built;
                     } catch (err) {

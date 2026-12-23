@@ -491,8 +491,14 @@ const listMods = async (modsDir) => {
 };
 
 const UPDATE_CHECK_TTL_MS = 6 * 60 * 60 * 1000;
+const MOD_REGISTRY_CACHE_TTL_MS = 15 * 60 * 1000;
 const LATEST_RELEASE_API_URL = "https://api.github.com/repos/dyri0n/trafficity-mod-manager/releases/latest";
-const LATEST_RELEASES_LIST_API_URL = "https://api.github.com/repos/dyri0n/trafficity-mod-manager/releases?per_page=10";
+const LATEST_RELEASES_LIST_API_URL = "https://api.github.com/repos/dyri0n/trafficity-mod-manager/releases?per_page=30";
+const DEFAULT_REGISTRY_URL = "https://raw.githubusercontent.com/dyri0n/trafficity-mod-manager/main/registry.json";
+const SEMVER_RELEASE_TAG_RE = /^v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
+
+/** @param {unknown} tag */
+const isModloaderReleaseTag = (tag) => typeof tag === "string" && SEMVER_RELEASE_TAG_RE.test(tag.trim());
 
 /**
  * @param {string} aRaw
@@ -554,11 +560,11 @@ const defaultFetchLatestRelease = async (includePrereleases = false) => {
     let data = null;
     if (Array.isArray(payload)) {
         const candidates = payload.filter(
-            (r) => r && !r.draft && typeof r.tag_name === "string" && r.tag_name.trim().length > 0 && (includePrereleases || !r.prerelease),
+            (r) => r && !r.draft && isModloaderReleaseTag(r.tag_name) && (includePrereleases || !r.prerelease),
         );
         candidates.sort((a, b) => compareModloaderSemver(String(b.tag_name || ""), String(a.tag_name || "")));
         data = candidates[0] || null;
-    } else if (payload && typeof payload === "object") {
+    } else if (payload && typeof payload === "object" && isModloaderReleaseTag(payload.tag_name)) {
         data = payload;
     }
     const version = typeof data?.tag_name === "string" ? data.tag_name.trim().replace(/^v/i, "") : "";
@@ -570,18 +576,45 @@ const defaultFetchLatestRelease = async (includePrereleases = false) => {
 };
 
 /**
+ * Fetches the remote mod registry JSON (never falls back to a local file).
+ * @param {string} [registryUrl]
+ * @returns {Promise<Array<Record<string, unknown>> | null>}
+ */
+const defaultFetchRegistry = async (registryUrl = process.env.TRAFFICITY_REGISTRY_URL || DEFAULT_REGISTRY_URL) => {
+    const res = await fetch(registryUrl, {
+        headers: {
+            Accept: "application/json",
+            "Cache-Control": "no-cache",
+            "User-Agent": "trafficity-mod-manager",
+        },
+        signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return Array.isArray(data) ? data : null;
+};
+
+/**
  * @param {{
  *   rootDir: string,
  *   getPlayerSavesDir: () => Promise<string> | string,
  *   fetchLatestRelease?: (includePrereleases?: boolean) => Promise<{ version: string, releaseUrl?: string | null } | null>,
+ *   fetchRegistry?: (registryUrl?: string) => Promise<Array<Record<string, unknown>> | null>,
  * }} options
  */
-const createModRequestHandler = ({ rootDir, getPlayerSavesDir, fetchLatestRelease = defaultFetchLatestRelease }) => {
+const createModRequestHandler = ({
+    rootDir,
+    getPlayerSavesDir,
+    fetchLatestRelease = defaultFetchLatestRelease,
+    fetchRegistry = defaultFetchRegistry,
+}) => {
     const loaderPath = path.join(rootDir, "electron", "mod-loader.js");
     const modloaderVersionPath = path.join(rootDir, "electron", "modloader-version.json");
     const errorReportingPath = path.join(rootDir, "dist", "error-reporting.json");
     /** @type {{ checkedAt: number, currentVersion: string, betaUpdates: boolean, latestVersion: string | null, updateAvailable: boolean, releaseUrl: string | null } | null} */
     let cachedUpdateStatus = null;
+    /** @type {{ fetchedAt: number, registryUrl: string, entries: Array<Record<string, unknown>> } | null} */
+    let cachedRegistry = null;
 
     const MAX_CONSOLE_LOGS = 500;
     /** @type {Array<{ seq: number, ts: number, level: string, text: string }>} */
@@ -710,6 +743,97 @@ const createModRequestHandler = ({ rootDir, getPlayerSavesDir, fetchLatestReleas
         }
     };
 
+    /**
+     * Compares installed mods against the remote `registry.json` (same source as the Qt6 Registry tab).
+     * Never falls back to a local `registry.json` copy.
+     * @param {boolean} [forceRefresh]
+     */
+    const getModUpdates = async (forceRefresh = false) => {
+        const registryUrl = process.env.TRAFFICITY_REGISTRY_URL || DEFAULT_REGISTRY_URL;
+        const modsDir = await resolveModsDir(getPlayerSavesDir);
+        const listed = await listMods(modsDir);
+        const now = Date.now();
+        const cachePath = path.join(path.dirname(modsDir), "mod-registry-cache.json");
+
+        /** @type {Array<Record<string, unknown>> | null} */
+        let entries = null;
+        let checkedAt = now;
+
+        if (!forceRefresh && cachedRegistry && cachedRegistry.registryUrl === registryUrl && now - cachedRegistry.fetchedAt < MOD_REGISTRY_CACHE_TTL_MS) {
+            entries = cachedRegistry.entries;
+            checkedAt = cachedRegistry.fetchedAt;
+        }
+
+        if (!entries && !forceRefresh) {
+            try {
+                const diskRaw = await fsp.readFile(cachePath, "utf-8");
+                const disk = JSON.parse(diskRaw);
+                if (
+                    disk &&
+                    disk.registryUrl === registryUrl &&
+                    Array.isArray(disk.entries) &&
+                    typeof disk.fetchedAt === "number" &&
+                    now - disk.fetchedAt < MOD_REGISTRY_CACHE_TTL_MS
+                ) {
+                    entries = disk.entries;
+                    checkedAt = disk.fetchedAt;
+                    cachedRegistry = { fetchedAt: checkedAt, registryUrl, entries: disk.entries };
+                }
+            } catch {
+                // Cache miss or unreadable; continue to live fetch.
+            }
+        }
+
+        if (!entries) {
+            try {
+                const fetched = await fetchRegistry(registryUrl);
+                if (!Array.isArray(fetched)) {
+                    return { ok: false, registryUrl, checkedAt: null, updates: [] };
+                }
+                entries = fetched;
+                checkedAt = now;
+                cachedRegistry = { fetchedAt: checkedAt, registryUrl, entries };
+                try {
+                    await fsp.mkdir(path.dirname(cachePath), { recursive: true });
+                    await fsp.writeFile(cachePath, JSON.stringify(cachedRegistry, null, 2) + "\n", "utf-8");
+                } catch {
+                    // Ignore disk cache write errors.
+                }
+            } catch {
+                return { ok: false, registryUrl, checkedAt: null, updates: [] };
+            }
+        }
+
+        /** @type {Map<string, Record<string, unknown>>} */
+        const byId = new Map();
+        for (const item of entries) {
+            if (item && typeof item.id === "string" && item.id.trim()) {
+                byId.set(item.id.trim(), item);
+            }
+        }
+
+        const updates = [];
+        for (const mod of listed.mods) {
+            if (mod.error) continue;
+            const reg = byId.get(mod.id);
+            if (!reg || typeof reg.version !== "string" || !reg.version.trim()) continue;
+            const latestVersion = reg.version.trim();
+            const currentVersion = typeof mod.version === "string" ? mod.version : "0.0.0";
+            if (compareModloaderSemver(latestVersion, currentVersion) > 0) {
+                updates.push({
+                    id: mod.id,
+                    name: mod.name,
+                    currentVersion,
+                    latestVersion,
+                    downloadUrl: typeof reg.downloadUrl === "string" ? reg.downloadUrl : null,
+                    modloaderVersion: typeof reg.modloaderVersion === "string" ? reg.modloaderVersion : null,
+                });
+            }
+        }
+
+        return { ok: true, registryUrl, checkedAt, updates };
+    };
+
     /** @param {string | undefined} hostHeader */
     const isLoopbackHostHeader = (hostHeader) => {
         if (typeof hostHeader !== "string" || !hostHeader.trim()) return true;
@@ -773,6 +897,12 @@ const createModRequestHandler = ({ rootDir, getPlayerSavesDir, fetchLatestReleas
 
         if (url.pathname === "/api/update-status" && req.method === "GET") {
             sendJson(res, 200, await getUpdateStatus());
+            return true;
+        }
+
+        if (url.pathname === "/api/mod-updates" && req.method === "GET") {
+            const forceRefresh = url.searchParams.get("refresh") === "1";
+            sendJson(res, 200, await getModUpdates(forceRefresh));
             return true;
         }
 

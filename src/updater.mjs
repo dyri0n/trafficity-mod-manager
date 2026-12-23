@@ -13,7 +13,18 @@ export const DEFAULT_LATEST_RELEASE_API =
     "https://api.github.com/repos/dyri0n/trafficity-mod-manager/releases/latest";
 
 export const DEFAULT_RELEASES_API =
-    "https://api.github.com/repos/dyri0n/trafficity-mod-manager/releases?per_page=10";
+    "https://api.github.com/repos/dyri0n/trafficity-mod-manager/releases?per_page=30";
+
+export const SEMVER_RELEASE_TAG_RE = /^v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
+
+/**
+ * Returns true only for modloader semver release tags (e.g. `v1.4.7`, `1.4.7-beta.2`),
+ * ignoring mod-only tags (e.g. `mod-eco-scrubber-v1.0.1`, `manipulation-mod-v1.5.6`).
+ * @param {string | null | undefined} tag
+ * @returns {boolean}
+ */
+export const isModloaderReleaseTag = (tag) =>
+    typeof tag === "string" && SEMVER_RELEASE_TAG_RE.test(tag.trim());
 
 export const ALLOWED_DOWNLOAD_HOSTS = Object.freeze([
     "github.com",
@@ -194,13 +205,12 @@ export const checkForUpdate = async (options = {}) => {
                 (r) =>
                     r &&
                     !r.draft &&
-                    typeof r.tag_name === "string" &&
-                    r.tag_name.trim().length > 0 &&
+                    isModloaderReleaseTag(r.tag_name) &&
                     (channel === "beta" || !r.prerelease),
             );
             candidates.sort((a, b) => compareSemver(String(b.tag_name || ""), String(a.tag_name || "")));
             release = candidates[0] || null;
-        } else if (payload && typeof payload === "object") {
+        } else if (payload && typeof payload === "object" && isModloaderReleaseTag(payload.tag_name)) {
             release = payload;
         }
 

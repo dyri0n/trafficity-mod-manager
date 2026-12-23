@@ -11,6 +11,7 @@ import {
     checkForUpdate,
     compareSemver,
     isAllowedDownloadUrl,
+    isModloaderReleaseTag,
     parseChecksums,
     selectPlatformAsset,
 } from "../src/updater.mjs";
@@ -299,6 +300,65 @@ test("checkForUpdate beta channel picks highest prerelease or stable release and
         assert.equal(stableRes.channel, "stable");
         assert.equal(stableRes.latestVersion, "1.4.4");
         assert.equal(stableRes.updateAvailable, false);
+    } finally {
+        server.closeAllConnections?.();
+        await new Promise((resolve) => server.close(resolve));
+        await fs.rm(tmp, { recursive: true, force: true });
+    }
+});
+
+test("isModloaderReleaseTag and checkForUpdate ignore mod-only release tags", async () => {
+    assert.equal(isModloaderReleaseTag("v1.4.7"), true);
+    assert.equal(isModloaderReleaseTag("1.4.7"), true);
+    assert.equal(isModloaderReleaseTag("v1.4.7-beta.2"), true);
+    assert.equal(isModloaderReleaseTag("v1.4.7+build1"), true);
+    assert.equal(isModloaderReleaseTag("mod-eco-scrubber-v1.0.1"), false);
+    assert.equal(isModloaderReleaseTag("manipulation-mod-v1.5.6"), false);
+    assert.equal(isModloaderReleaseTag("eco-scrubber-1.0.1"), false);
+    assert.equal(isModloaderReleaseTag("release-test"), false);
+    assert.equal(isModloaderReleaseTag(""), false);
+
+    const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "tmod-tag-filter-"));
+    const appDir = path.join(tmp, "app");
+    await fs.mkdir(appDir, { recursive: true });
+    await fs.writeFile(path.join(appDir, "package.json"), JSON.stringify({ version: "1.4.7" }), "utf8");
+
+    /** @type {unknown} */
+    let payload = [
+        { tag_name: "mod-eco-scrubber-v9.9.9", draft: false, prerelease: false, html_url: "http://127.0.0.1/mod", assets: [] },
+        { tag_name: "manipulation-mod-v2.0.0", draft: false, prerelease: true, html_url: "http://127.0.0.1/comm", assets: [] },
+        { tag_name: "v1.4.8-beta.1", draft: false, prerelease: true, html_url: "http://127.0.0.1/beta1", assets: [] },
+    ];
+    const server = http.createServer((req, res) => {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(payload));
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = /** @type {import("node:net").AddressInfo} */ (server.address());
+    const apiUrl = `http://127.0.0.1:${port}/releases`;
+
+    try {
+        const listRes = await checkForUpdate({
+            appRoot: appDir,
+            channel: "beta",
+            apiUrl,
+            allowInsecureHostsForTest: true,
+        });
+        assert.equal(listRes.ok, true);
+        assert.equal(listRes.latestVersion, "1.4.8-beta.1");
+        assert.equal(listRes.updateAvailable, true);
+
+        // Single-object /releases/latest payload with a non-semver tag is ignored
+        payload = { tag_name: "mod-eco-scrubber-v9.9.9", draft: false, prerelease: false, html_url: "http://127.0.0.1/mod", assets: [] };
+        const latestRes = await checkForUpdate({
+            appRoot: appDir,
+            channel: "stable",
+            apiUrl,
+            allowInsecureHostsForTest: true,
+        });
+        assert.equal(latestRes.ok, true);
+        assert.equal(latestRes.updateAvailable, false);
+        assert.equal(latestRes.latestVersion, "1.4.7");
     } finally {
         server.closeAllConnections?.();
         await new Promise((resolve) => server.close(resolve));

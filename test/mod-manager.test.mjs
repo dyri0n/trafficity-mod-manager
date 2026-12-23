@@ -1364,6 +1364,250 @@ test("loader displays passive modloader update notice when /api/update-status re
     }
 });
 
+test("mod-api /api/mod-updates compares against remote registry only, caches registry, refreshes on ?refresh=1, and ignores non-semver release tags", async () => {
+    const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), "tmod-mod-updates-api-"));
+    const prevEnv = process.env.TRAFFICITY_MODS_DIR;
+    const prevRegEnv = process.env.TRAFFICITY_REGISTRY_URL;
+    const prevFetch = globalThis.fetch;
+    const modsDir = path.join(tmp, "userData", "mods");
+    const rootDir = path.join(tmp, "app");
+    process.env.TRAFFICITY_MODS_DIR = modsDir;
+
+    try {
+        await fsp.mkdir(path.join(modsDir, "eco-scrubber"), { recursive: true });
+        await fsp.writeFile(
+            path.join(modsDir, "eco-scrubber", "mod.json"),
+            JSON.stringify({ id: "eco-scrubber", name: "Eco Scrubber", version: "1.0.0", entry: "mod.js" }),
+        );
+        await fsp.writeFile(path.join(modsDir, "eco-scrubber", "mod.js"), "");
+        await fsp.mkdir(path.join(rootDir, "electron"), { recursive: true });
+        await fsp.writeFile(path.join(rootDir, "electron", "modloader-version.json"), JSON.stringify({ version: "1.4.7" }));
+
+        let regCalls = 0;
+        let regShouldFail = false;
+        let regEntries = [
+            { id: "eco-scrubber", version: "1.0.1", modloaderVersion: "1.4.7", downloadUrl: "https://example.com/eco-1.0.1.zip" },
+            { id: "other-mod", version: "9.0.0", downloadUrl: "https://example.com/other.zip" },
+        ];
+        const handler = createModRequestHandler({
+            rootDir,
+            getPlayerSavesDir: async () => path.join(tmp, "userData", "saves"),
+            fetchRegistry: async () => {
+                regCalls += 1;
+                if (regShouldFail) throw new Error("offline");
+                return regEntries;
+            },
+        });
+
+        const server = http.createServer(async (req, res) => {
+            const url = new URL(req.url || "/", "http://127.0.0.1");
+            const handled = await handler(req, res, url);
+            if (!handled) {
+                res.statusCode = 404;
+                res.end("not handled");
+            }
+        });
+        await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+        const { port } = server.address();
+        const baseUrl = `http://127.0.0.1:${port}`;
+
+        try {
+            const res1 = await fetch(`${baseUrl}/api/mod-updates`);
+            const data1 = await res1.json();
+            assert.equal(data1.ok, true);
+            assert.equal(regCalls, 1);
+            assert.equal(data1.updates.length, 1);
+            assert.equal(data1.updates[0].id, "eco-scrubber");
+            assert.equal(data1.updates[0].currentVersion, "1.0.0");
+            assert.equal(data1.updates[0].latestVersion, "1.0.1");
+
+            // Cache hit does not re-fetch remote registry
+            const res2 = await fetch(`${baseUrl}/api/mod-updates`);
+            const data2 = await res2.json();
+            assert.equal(data2.ok, true);
+            assert.equal(regCalls, 1);
+
+            // Recomputes against live installed mods immediately (no stale update after updating mod)
+            await fsp.writeFile(
+                path.join(modsDir, "eco-scrubber", "mod.json"),
+                JSON.stringify({ id: "eco-scrubber", name: "Eco Scrubber", version: "1.0.1", entry: "mod.js" }),
+            );
+            const res3 = await fetch(`${baseUrl}/api/mod-updates`);
+            const data3 = await res3.json();
+            assert.equal(data3.ok, true);
+            assert.equal(regCalls, 1);
+            assert.equal(data3.updates.length, 0);
+
+            // ?refresh=1 bypasses cache and picks up newer registry version
+            regEntries = [{ id: "eco-scrubber", version: "1.0.2", downloadUrl: "https://example.com/eco-1.0.2.zip" }];
+            const res4 = await fetch(`${baseUrl}/api/mod-updates?refresh=1`);
+            const data4 = await res4.json();
+            assert.equal(data4.ok, true);
+            assert.equal(regCalls, 2);
+            assert.equal(data4.updates.length, 1);
+            assert.equal(data4.updates[0].latestVersion, "1.0.2");
+
+            // Failure never falls back to local registry.json
+            regShouldFail = true;
+            const res5 = await fetch(`${baseUrl}/api/mod-updates?refresh=1`);
+            const data5 = await res5.json();
+            assert.equal(data5.ok, false);
+            assert.deepEqual(data5.updates, []);
+        } finally {
+            server.close();
+        }
+
+        // Default release fetcher ignores mod-only non-semver tags in both array and single-object modes
+        await fsp.writeFile(
+            path.join(path.dirname(modsDir), "mods-config.json"),
+            JSON.stringify({ enabled: {}, configs: {}, betaUpdates: true }),
+        );
+        /** @type {unknown} */
+        let mockGithubPayload = [
+            { tag_name: "mod-eco-scrubber-v9.9.9", draft: false, prerelease: false, html_url: "https://github.com/mod" },
+            { tag_name: "v1.4.8-beta.1", draft: false, prerelease: true, html_url: "https://github.com/beta1" },
+        ];
+        const defaultHandler = createModRequestHandler({
+            rootDir,
+            getPlayerSavesDir: async () => path.join(tmp, "userData", "saves"),
+        });
+        const defServer = http.createServer(async (req, res) => {
+            const url = new URL(req.url || "/", "http://127.0.0.1");
+            await defaultHandler(req, res, url);
+        });
+        await new Promise((resolve) => defServer.listen(0, "127.0.0.1", resolve));
+        const defPort = defServer.address().port;
+        try {
+            globalThis.fetch = async (input, init) => {
+                if (String(input).includes("api.github.com")) {
+                    return { ok: true, json: async () => mockGithubPayload };
+                }
+                return prevFetch(input, init);
+            };
+            const betaRes = await prevFetch(`http://127.0.0.1:${defPort}/api/update-status`);
+            const betaData = await betaRes.json();
+            assert.equal(betaData.ok, true);
+            assert.equal(betaData.latestVersion, "1.4.8-beta.1");
+
+            // Single-object non-semver tag on stable channel returns ok: false
+            await fsp.writeFile(
+                path.join(path.dirname(modsDir), "mods-config.json"),
+                JSON.stringify({ enabled: {}, configs: {}, betaUpdates: false }),
+            );
+            mockGithubPayload = { tag_name: "mod-eco-scrubber-v9.9.9", html_url: "https://github.com/mod" };
+            const stableRes = await prevFetch(`http://127.0.0.1:${defPort}/api/update-status`);
+            const stableData = await stableRes.json();
+            assert.equal(stableData.ok, false);
+            assert.equal(stableData.updateAvailable, false);
+        } finally {
+            globalThis.fetch = prevFetch;
+            defServer.close();
+        }
+    } finally {
+        globalThis.fetch = prevFetch;
+        if (prevEnv === undefined) delete process.env.TRAFFICITY_MODS_DIR;
+        else process.env.TRAFFICITY_MODS_DIR = prevEnv;
+        if (prevRegEnv === undefined) delete process.env.TRAFFICITY_REGISTRY_URL;
+        else process.env.TRAFFICITY_REGISTRY_URL = prevRegEnv;
+        await fsp.rm(tmp, { recursive: true, force: true });
+    }
+});
+
+test("loader displays registry mod-update pill, banner, and per-mod badge without showing version-mismatch hint", async () => {
+    const queryMap = new Map();
+    const elements = [];
+    const makeEl = (id = "") => {
+        const classes = new Set();
+        const el = {
+            id,
+            style: {},
+            innerHTML: "",
+            textContent: "",
+            checked: false,
+            classList: {
+                toggle(cls, force) {
+                    if (force) classes.add(cls);
+                    else classes.delete(cls);
+                },
+                contains: (cls) => classes.has(cls),
+            },
+            attached: new Map(),
+            addEventListener(type, fn) { el.attached.set(type, fn); },
+            querySelector(sel) {
+                if (sel.startsWith("#")) {
+                    const key = sel.slice(1);
+                    if (!queryMap.has(key)) queryMap.set(key, makeEl(key));
+                    return queryMap.get(key);
+                }
+                return makeEl();
+            },
+            querySelectorAll: () => [],
+            remove() {},
+        };
+        if (id) queryMap.set(id, el);
+        elements.push(el);
+        return el;
+    };
+
+    const prevFetch = globalThis.fetch;
+    globalThis.window = { addEventListener() {} };
+    globalThis.document = {
+        readyState: "complete",
+        head: { appendChild() {} },
+        body: { appendChild() {} },
+        getElementById: (id) => queryMap.get(id) || elements.find((e) => e.id === id) || null,
+        createElement: () => makeEl(),
+    };
+    globalThis.XMLHttpRequest = class {
+        open() {}
+        send() {
+            this.status = 200;
+            this.responseText = JSON.stringify({
+                mods: [{ id: "eco-scrubber", name: "Eco Scrubber", version: "1.0.0", enabled: true }],
+                modsDir: "/tmp/mods",
+                gameRelease: "trafficity@1.0.0+mismatch",
+            });
+        }
+    };
+    globalThis.fetch = async (url) => {
+        if (String(url) === "/api/update-status") {
+            return { ok: true, json: async () => ({ ok: true, currentVersion: "1.4.7", latestVersion: "1.4.7", updateAvailable: false }) };
+        }
+        if (String(url) === "/api/mod-updates") {
+            return {
+                ok: true,
+                json: async () => ({
+                    ok: true,
+                    updates: [{ id: "eco-scrubber", name: "Eco Scrubber", currentVersion: "1.0.0", latestVersion: "1.0.1" }],
+                }),
+            };
+        }
+        return { ok: false, json: async () => ({}) };
+    };
+
+    try {
+        await import(`../runtime/loader.js?mod-update-only=${Date.now()}`);
+        await new Promise((r) => setTimeout(r, 20));
+        const banner = queryMap.get("tmod-update-banner");
+        const pill = queryMap.get("tmod-pill");
+        const pillTrack = queryMap.get("tmod-pill-track");
+        const list = queryMap.get("tmod-list");
+        const vmnHint = queryMap.get("tmod-vmn-update-hint");
+        assert.ok(banner && banner.style.display === "block");
+        assert.match(banner.textContent, /1 mod update available.*Eco Scrubber v1\.0\.0 → v1\.0\.1/);
+        assert.ok(pill && pill.classList.contains("tmod-has-update"));
+        assert.ok(pillTrack && /1 mod update/.test(pillTrack.innerHTML));
+        assert.ok(list && /tmod-badge-update/.test(list.innerHTML) && /Update v1\.0\.1/.test(list.innerHTML));
+        assert.ok(!vmnHint || vmnHint.style.display !== "block");
+    } finally {
+        if (prevFetch === undefined) delete globalThis.fetch;
+        else globalThis.fetch = prevFetch;
+        delete globalThis.window;
+        delete globalThis.document;
+        delete globalThis.XMLHttpRequest;
+    }
+});
+
 test("loader P1 facades: isPaused, isModalOpen, isUiTarget, bindKey/onMouse guards, hookUndo/hookModuleExport, getPollutionGrid, worldLoad, slot=map", async () => {
     const winListeners = new Map();
     let rafCallback = null;

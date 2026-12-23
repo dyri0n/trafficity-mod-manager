@@ -150,6 +150,7 @@ private:
     bool m_isPatched = false;
     bool m_isFound = false;
     bool m_isBusy = false;
+    bool m_isFetchingRegistry = false;
     QString m_logText;
     QVariantList m_mods;
     QVariantList m_registryMods;
