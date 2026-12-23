@@ -241,3 +241,123 @@ test("redo-mod supports buildings placed and buildings deleted with building ID 
     assert.equal(redoPlaced.kind, "buildings deleted");
     assert.equal(redoPlaced.buildings[0].footprint.leftTargetPoint.laneSectionId, 8690);
 });
+
+test("redo-mod preserves pre-rename crossable snapshots, swaps roundabouts, and re-deletes confirm removedBuildings", async () => {
+    const services = new Map();
+    const applied = [];
+
+    const origJunction = {
+        id: 3340,
+        leftTargetLanePoint: { laneSectionId: 14024, pointIndex: 35 },
+        rightTargetLanePoint: { laneSectionId: 14023, pointIndex: 0 },
+        laneEnds: [],
+    };
+    const liveJunction = {
+        ...origJunction,
+        id: 3418,
+        leftTargetLanePoint: { laneSectionId: 14032, pointIndex: 35 },
+        rightTargetLanePoint: { laneSectionId: 14031, pointIndex: 0 },
+        crossablePathSet: new Map(),
+        lockCount: 4,
+    };
+    const removedBuilding = { id: 99, type: "house", footprint: {} };
+    const rbBefore = { id: 7, radius: 30 };
+    const rbAfter = { id: 7, radius: 45 };
+
+    const history = {
+        openGroup: null,
+        renames: {
+            laneSection: new Map([[14023, 14031], [14024, 14032]]),
+            crossable: new Map([[3340, 3418]]),
+            building: new Map(),
+        },
+        entries: [
+            {
+                moneyDelta: -100,
+                subRecords: [
+                    {
+                        kind: "confirm",
+                        record: {
+                            createdLaneSections: [{ id: 14024, links: {} }, { id: 14023, links: {} }],
+                            removedLaneSections: [],
+                            createdJunctions: [origJunction],
+                            removedJunctions: [],
+                            createdIntersections: [],
+                            removedIntersections: [],
+                            changedLaneSections: [],
+                            changedJunctions: [],
+                            changedIntersections: [],
+                            changedBuildingTargets: [],
+                            roundaboutsBefore: [rbBefore],
+                            roundaboutsAfter: [rbAfter],
+                            removedBuildings: [removedBuilding],
+                        },
+                    },
+                ],
+            },
+        ],
+    };
+
+    const gameState = {
+        mouseIsDown: false,
+        isModalDialogOpen: false,
+        saveState: {
+            money: 900,
+            laneSections: {
+                14031: { id: 14031, points: { coords: [0, 0], withoutLocks: () => ({ coords: [0, 0] }) } },
+                14032: { id: 14032, points: { coords: [1, 1], withoutLocks: () => ({ coords: [1, 1] }) } },
+            },
+            junctions: { 3418: liveJunction },
+            intersections: {},
+        },
+        requestUiRefresh() {},
+    };
+
+    const undoMod = {
+        undoLastAction() {
+            history.entries.pop();
+            delete gameState.saveState.laneSections[14031];
+            delete gameState.saveState.laneSections[14032];
+            delete gameState.saveState.junctions[3418];
+            return "undone";
+        },
+        applyUndoSubRecord(_gs, _hist, sub) {
+            applied.push(sub);
+        },
+    };
+
+    const mockGame = {
+        on: () => () => {},
+        getUndoApi: () => ({
+            undoModule: undoMod,
+            undoHistory: { getUndoHistory: () => history },
+            gameState,
+            undoDeps: { dep: true },
+        }),
+    };
+    const mockMods = {
+        provide: (name, api) => services.set(name, api),
+        bindKey: () => {},
+        game: mockGame,
+    };
+
+    const { default: setupRedoMod } = await import(`./mod.js?t=${Date.now()}-c`);
+    setupRedoMod(mockMods, mockGame);
+    const redoSvc = services.get("redo");
+
+    assert.equal(undoMod.undoLastAction(gameState, { dep: true }), "undone");
+    assert.equal(redoSvc.redo(), "redone");
+    assert.equal(applied.length, 2);
+
+    const confirmRedo = applied[0];
+    assert.equal(confirmRedo.kind, "confirm");
+    assert.deepEqual(confirmRedo.record.removedJunctions, [origJunction]);
+    assert.equal(confirmRedo.record.removedJunctions[0].leftTargetLanePoint.laneSectionId, 14024);
+    assert.equal("crossablePathSet" in confirmRedo.record.removedJunctions[0], false);
+    assert.deepEqual(confirmRedo.record.roundaboutsBefore, [rbAfter]);
+    assert.deepEqual(confirmRedo.record.roundaboutsAfter, [rbBefore]);
+    assert.deepEqual(confirmRedo.record.removedBuildings, []);
+
+    const bldgRedo = applied[1];
+    assert.deepEqual(bldgRedo, { kind: "buildings placed", buildings: [removedBuilding] });
+});
